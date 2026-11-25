@@ -1,0 +1,172 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { AlertCircle, CheckCircle2, Upload } from "lucide-react";
+import type { SyncRowError } from "@/db/schema";
+
+interface SyncRunItem {
+  id: string;
+  sourceKind: string;
+  targetEntity: string;
+  status: string;
+  importedCount: number;
+  updatedCount: number;
+  failedCount: number;
+  rowErrors: SyncRowError[];
+  startedAt: string;
+}
+
+export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
+  const [runs, setRuns] = useState<SyncRunItem[]>(initialRuns);
+  const [targetEntity, setTargetEntity] = useState<"customers" | "services">("customers");
+  const [defaultConsent, setDefaultConsent] = useState<"unknown" | "opted_in">("unknown");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleUpload(e: FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("targetEntity", targetEntity);
+      form.append("defaultConsent", defaultConsent);
+
+      const res = await fetch("/api/sync/runs", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Import failed");
+        return;
+      }
+      setRuns((prev) => [data.run, ...prev]);
+      setFile(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Data Sync &amp; Import</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Import Customers/Contacts or Services via CSV/Excel. Valid rows commit cleanly while invalid rows surface in the row-level error report. Existing opted-out consent flags are never overwritten.
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleUpload}
+        className="border-y border-slate-200 py-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
+      >
+        <label className="space-y-1 text-sm">
+          <span className="font-medium text-slate-700">Target Entity</span>
+          <select
+            value={targetEntity}
+            onChange={(e) => setTargetEntity(e.target.value as "customers" | "services")}
+            className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="customers">Customers &amp; Contacts</option>
+            <option value="services">Service Catalog</option>
+          </select>
+        </label>
+
+        {targetEntity === "customers" && (
+          <label className="space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Default Consent (if unspecified)</span>
+            <select
+              value={defaultConsent}
+              onChange={(e) => setDefaultConsent(e.target.value as "unknown" | "opted_in")}
+              className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="unknown">Unknown (require explicit consent)</option>
+              <option value="opted_in">Opted In (lab confirms prior consent)</option>
+            </select>
+          </label>
+        )}
+
+        <label className="space-y-1 text-sm">
+          <span className="font-medium text-slate-700">CSV or Excel (.xlsx)</span>
+          <input
+            type="file"
+            required
+            accept=".csv,.xlsx"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-xs font-medium"
+          />
+        </label>
+
+        <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Expected CSV headers ({targetEntity === "customers"
+              ? "source_id, company_name, contact_name, phone, email, gstin, tags, marketing_consent"
+              : "source_id, name, category, description, accepted_sample_types, sample_quantity, standards, turnaround_time"})
+          </p>
+          <button
+            type="submit"
+            disabled={busy || !file}
+            className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {busy ? "Importing..." : "Run Import"}
+          </button>
+        </div>
+
+        {error && (
+          <p className="md:col-span-3 text-sm text-red-600" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+
+      <section className="space-y-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+          Sync History
+        </h2>
+        {runs.length === 0 ? (
+          <p className="text-sm text-slate-500">No sync runs yet.</p>
+        ) : (
+          <div className="divide-y divide-slate-200 border-t border-slate-200">
+            {runs.map((run) => (
+              <article key={run.id} className="py-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    {run.failedCount === 0 ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-amber-600" />
+                    )}
+                    <span className="font-semibold text-slate-900 uppercase">
+                      {run.sourceKind} → {run.targetEntity}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    <strong>{run.importedCount}</strong> imported ·{" "}
+                    <strong>{run.updatedCount}</strong> updated ·{" "}
+                    <strong className={run.failedCount > 0 ? "text-red-600" : ""}>
+                      {run.failedCount}
+                    </strong>{" "}
+                    failed
+                  </div>
+                </div>
+
+                {run.rowErrors.length > 0 && (
+                  <ul className="border-l-2 border-amber-500 pl-3 space-y-1 text-xs text-amber-900">
+                    {run.rowErrors.map((err, idx) => (
+                      <li key={idx}>
+                        Row {err.rowNumber}
+                        {err.field ? ` (${err.field})` : ""}: {err.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

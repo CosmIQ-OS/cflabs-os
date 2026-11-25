@@ -1,0 +1,278 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { CheckCircle2, Lock } from "lucide-react";
+import type { MaskedCredentialStatus } from "@/modules/identity/credentials";
+
+interface SettingsClientProps {
+  labSlug: string;
+  initialStatus: MaskedCredentialStatus;
+}
+
+export function SettingsClient({
+  labSlug,
+  initialStatus,
+}: SettingsClientProps) {
+  const [status, setStatus] = useState(initialStatus);
+  const [waPhoneNumberId, setWaPhoneNumberId] = useState(
+    initialStatus.metaWhatsapp.phoneNumberId ?? "",
+  );
+  const [waWabaId, setWaWabaId] = useState(
+    initialStatus.metaWhatsapp.wabaId ?? "",
+  );
+  const [waAccessToken, setWaAccessToken] = useState("");
+  const [waAppSecret, setWaAppSecret] = useState("");
+  const [waVerifyToken, setWaVerifyToken] = useState("");
+
+  const [brevoApiKey, setBrevoApiKey] = useState("");
+  const [brevoSenderEmail, setBrevoSenderEmail] = useState(
+    initialStatus.brevo.senderEmail ?? "",
+  );
+  const [brevoSenderName, setBrevoSenderName] = useState(
+    initialStatus.brevo.senderName ?? "",
+  );
+  const [brevoWebhookSecret, setBrevoWebhookSecret] = useState("");
+
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function saveProvider(
+    e: FormEvent,
+    provider: "meta_whatsapp" | "brevo",
+    config: Record<string, string>,
+  ) {
+    e.preventDefault();
+    setMessage(null);
+    setError(null);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings/credentials", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, config }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Failed to save credentials");
+        return;
+      }
+
+      const refresh = await fetch("/api/settings/credentials");
+      if (refresh.ok) {
+        const refreshed = await refresh.json();
+        setStatus(refreshed.status);
+      }
+      setMessage(
+        provider === "meta_whatsapp"
+          ? "Meta WhatsApp Cloud API credentials encrypted and saved."
+          : "Brevo Email credentials encrypted and saved.",
+      );
+      setWaAccessToken("");
+      setWaAppSecret("");
+      setBrevoApiKey("");
+      setBrevoWebhookSecret("");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Channel Settings (BYO Credentials)
+        </h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Connect your Lab&apos;s own Meta WhatsApp Business Account and Brevo account so messaging fees bill directly to your Lab. Secrets are encrypted at rest with AES-256-GCM.
+        </p>
+      </div>
+
+      {message && (
+        <p className="text-sm text-emerald-700 font-medium">{message}</p>
+      )}
+      {error && (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 border-t border-slate-200 pt-6">
+        {/* Meta WhatsApp Cloud API */}
+        <form
+          onSubmit={(e) =>
+            void saveProvider(e, "meta_whatsapp", {
+              phoneNumberId: waPhoneNumberId,
+              wabaId: waWabaId,
+              accessToken: waAccessToken,
+              appSecret: waAppSecret,
+              verifyToken: waVerifyToken,
+            })
+          }
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900">
+              Meta WhatsApp Cloud API
+            </h2>
+            {status.metaWhatsapp.configured && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Connected
+              </span>
+            )}
+          </div>
+
+          <div className="text-xs text-slate-500">
+            Webhook URL:{" "}
+            <code className="text-slate-800">
+              /api/webhooks/whatsapp/{labSlug}
+            </code>
+          </div>
+
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Phone Number ID</span>
+            <input
+              required
+              value={waPhoneNumberId}
+              onChange={(e) => setWaPhoneNumberId(e.target.value)}
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">WABA ID (optional)</span>
+            <input
+              value={waWabaId}
+              onChange={(e) => setWaWabaId(e.target.value)}
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Permanent Access Token</span>
+            <input
+              required
+              type="password"
+              value={waAccessToken}
+              onChange={(e) => setWaAccessToken(e.target.value)}
+              placeholder="EAAG..."
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Meta App Secret (HMAC)</span>
+            <input
+              required
+              type="password"
+              value={waAppSecret}
+              onChange={(e) => setWaAppSecret(e.target.value)}
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Webhook Verify Token</span>
+            <input
+              required
+              value={waVerifyToken}
+              onChange={(e) => setWaVerifyToken(e.target.value)}
+              placeholder="cflabs-verify-token"
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            Encrypt &amp; Save WhatsApp
+          </button>
+        </form>
+
+        {/* Brevo Email */}
+        <form
+          onSubmit={(e) =>
+            void saveProvider(e, "brevo", {
+              apiKey: brevoApiKey,
+              senderEmail: brevoSenderEmail,
+              senderName: brevoSenderName,
+              inboundWebhookSecret: brevoWebhookSecret,
+            })
+          }
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900">
+              Brevo Email (Outbound &amp; Inbound Parse)
+            </h2>
+            {status.brevo.configured && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Connected
+              </span>
+            )}
+          </div>
+
+          <div className="text-xs text-slate-500">
+            Inbound Parse Webhook:{" "}
+            <code className="text-slate-800">
+              /api/webhooks/brevo/inbound/{labSlug}
+            </code>
+          </div>
+
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Brevo API Key</span>
+            <input
+              required
+              type="password"
+              value={brevoApiKey}
+              onChange={(e) => setBrevoApiKey(e.target.value)}
+              placeholder="xkeysib-..."
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Verified Sender Email</span>
+            <input
+              required
+              type="email"
+              value={brevoSenderEmail}
+              onChange={(e) => setBrevoSenderEmail(e.target.value)}
+              placeholder="enquiries@malabarlabs.in"
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Sender Display Name</span>
+            <input
+              required
+              value={brevoSenderName}
+              onChange={(e) => setBrevoSenderName(e.target.value)}
+              placeholder="Malabar Spice Analytical Labs"
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-slate-700">Inbound Webhook Secret</span>
+            <input
+              required
+              type="password"
+              value={brevoWebhookSecret}
+              onChange={(e) => setBrevoWebhookSecret(e.target.value)}
+              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            Encrypt &amp; Save Brevo
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,638 @@
+/**
+ * CONTRACT: InboxModule (see DESIGN.md §7.2, R8, R10, R14)
+ *
+ * GUARANTEES:
+ *   - Persists Conversations and ordered Messages strictly inside Lab RLS.
+ *   - Deduplicates inbound messages by `(labId, conversationId, externalMessageId)`.
+ *   - Manages `ConversationOwner` transitions (`ai` | `human` | `escalated`)
+ *     and pricing-flag state deterministically.
+ *
+ * EXPECTS:
+ *   - `pool` connected as `cflabs_app_role` and explicit `LabScope`.
+ *
+ * FAILURE BEHAVIOR:
+ *   - Duplicate externalMessageId → throws `DuplicateEventError` with no duplicate row.
+ *   - Missing Conversation → throws `NotFoundError`.
+ *
+ * DOES NOT:
+ *   - Run LLM inference or evaluate intake questions (owned by `enquiry`).
+ */
+
+import { and, asc, desc, eq } from "drizzle-orm";
+import type { Pool } from "pg";
+import { withLabTransaction } from "@/db/client";
+import {
+  auditLogs,
+  contacts,
+  conversations,
+  customers,
+  messages,
+  type ChannelKind,
+  type ConversationOwner,
+} from "@/db/schema";
+import {
+  DuplicateEventError,
+  NotFoundError,
+  ValidationError,
+} from "@/shared/errors";
+import { assertPermission, type LabScope } from "@/shared/scope";
+import { assertCanSendFreeformReply, isIdleHandbackDue } from "./domain";
+
+export interface ConversationRecord {
+  id: string;
+  labId: string;
+  contactId: string;
+  customerId: string;
+  contactName: string;
+  companyName: string;
+  channel: ChannelKind;
+  owner: ConversationOwner;
+  escalationReason: string | null;
+  priceFlagged: boolean;
+  lastCustomerMessageAt: Date;
+  updatedAt: Date;
+}
+
+export interface MessageRecord {
+  id: string;
+  conversationId: string;
+  direction: "inbound" | "outbound";
+  authorType: "contact" | "ai" | "staff" | "campaign";
+  body: string;
+  deliveryStatus: "queued" | "sent" | "delivered" | "read" | "failed";
+  metadata: Record<string, unknown>;
+  createdAt: Date;
+}
+
+export async function findOrCreateConversation(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  input: {
+    contactId: string;
+    channel: ChannelKind;
+    conversationId?: string;
+  },
+): Promise<ConversationRecord> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    let convId = input.conversationId;
+
+    if (!convId) {
+      const existing = await tx
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.labId, scope.labId),
+            eq(conversations.contactId, input.contactId),
+            eq(conversations.channel, input.channel),
+          ),
+        )
+        .orderBy(desc(conversations.updatedAt))
+        .limit(1);
+
+      if (existing[0]) {
+        convId = existing[0].id;
+      } else {
+        const inserted = await tx
+          .insert(conversations)
+          .values({
+            labId: scope.labId,
+            contactId: input.contactId,
+            channel: input.channel,
+            owner: "ai",
+          })
+          .returning({ id: conversations.id });
+        convId = inserted[0]!.id;
+      }
+    }
+
+    const rows = await tx
+      .select({
+        id: conversations.id,
+        labId: conversations.labId,
+        contactId: conversations.contactId,
+        customerId: contacts.customerId,
+        contactName: contacts.name,
+        companyName: customers.companyName,
+        channel: conversations.channel,
+        owner: conversations.owner,
+        escalationReason: conversations.escalationReason,
+        priceFlagged: conversations.priceFlagged,
+        lastCustomerMessageAt: conversations.lastCustomerMessageAt,
+        updatedAt: conversations.updatedAt,
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .innerJoin(customers, eq(contacts.customerId, customers.id))
+      .where(
+        and(eq(conversations.id, convId), eq(conversations.labId, scope.labId)),
+      )
+      .limit(1);
+
+    const record = rows[0];
+    if (!record) throw new NotFoundError("Conversation", convId);
+    return record;
+  });
+}
+
+export async function appendInboundMessage(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  input: {
+    conversationId: string;
+    body: string;
+    externalMessageId?: string | null;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<MessageRecord> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    if (input.externalMessageId) {
+      const dup = await tx
+        .select({ id: messages.id })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.labId, scope.labId),
+            eq(messages.conversationId, input.conversationId),
+            eq(messages.externalMessageId, input.externalMessageId),
+          ),
+        )
+        .limit(1);
+      if (dup[0]) {
+        throw new DuplicateEventError(
+          `Inbound message ${input.externalMessageId} already processed`,
+        );
+      }
+    }
+
+    const now = new Date();
+    const inserted = await tx
+      .insert(messages)
+      .values({
+        labId: scope.labId,
+        conversationId: input.conversationId,
+        direction: "inbound",
+        authorType: "contact",
+        body: input.body,
+        externalMessageId: input.externalMessageId ?? null,
+        deliveryStatus: "delivered",
+        metadata: input.metadata ?? {},
+      })
+      .returning({
+        id: messages.id,
+        conversationId: messages.conversationId,
+        direction: messages.direction,
+        authorType: messages.authorType,
+        body: messages.body,
+        deliveryStatus: messages.deliveryStatus,
+        metadata: messages.metadata,
+        createdAt: messages.createdAt,
+      });
+
+    await tx
+      .update(conversations)
+      .set({ lastCustomerMessageAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(conversations.id, input.conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      );
+
+    return inserted[0]!;
+  });
+}
+
+export async function appendOutboundMessage(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  input: {
+    conversationId: string;
+    authorType: "ai" | "staff" | "campaign";
+    authorUserId?: string | null;
+    body: string;
+    deliveryStatus?: "queued" | "sent" | "delivered" | "read" | "failed";
+    metadata?: Record<string, unknown>;
+  },
+): Promise<MessageRecord> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    const inserted = await tx
+      .insert(messages)
+      .values({
+        labId: scope.labId,
+        conversationId: input.conversationId,
+        direction: "outbound",
+        authorType: input.authorType,
+        authorUserId: input.authorUserId ?? null,
+        body: input.body,
+        deliveryStatus: input.deliveryStatus ?? "delivered",
+        metadata: input.metadata ?? {},
+      })
+      .returning({
+        id: messages.id,
+        conversationId: messages.conversationId,
+        direction: messages.direction,
+        authorType: messages.authorType,
+        body: messages.body,
+        deliveryStatus: messages.deliveryStatus,
+        metadata: messages.metadata,
+        createdAt: messages.createdAt,
+      });
+
+    await tx
+      .update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversations.id, input.conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      );
+
+    return inserted[0]!;
+  });
+}
+
+export async function flagConversationPrice(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  conversationId: string,
+): Promise<void> {
+  await withLabTransaction(pool, scope, async (tx) => {
+    await tx
+      .update(conversations)
+      .set({ priceFlagged: true, updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      );
+  });
+}
+
+export async function escalateConversation(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  conversationId: string,
+  reason: string,
+): Promise<void> {
+  await withLabTransaction(pool, scope, async (tx) => {
+    await tx
+      .update(conversations)
+      .set({
+        owner: "escalated",
+        escalationReason: reason,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      );
+  });
+}
+
+export async function getConversationMessages(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  conversationId: string,
+): Promise<MessageRecord[]> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    return tx
+      .select({
+        id: messages.id,
+        conversationId: messages.conversationId,
+        direction: messages.direction,
+        authorType: messages.authorType,
+        body: messages.body,
+        deliveryStatus: messages.deliveryStatus,
+        metadata: messages.metadata,
+        createdAt: messages.createdAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.labId, scope.labId),
+          eq(messages.conversationId, conversationId),
+        ),
+      )
+      .orderBy(asc(messages.createdAt));
+  });
+}
+
+export async function listConversations(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  opts?: { channel?: ChannelKind },
+): Promise<ConversationRecord[]> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    const cond = opts?.channel
+      ? and(
+          eq(conversations.labId, scope.labId),
+          eq(conversations.channel, opts.channel),
+        )
+      : eq(conversations.labId, scope.labId);
+
+    return tx
+      .select({
+        id: conversations.id,
+        labId: conversations.labId,
+        contactId: conversations.contactId,
+        customerId: contacts.customerId,
+        contactName: contacts.name,
+        companyName: customers.companyName,
+        channel: conversations.channel,
+        owner: conversations.owner,
+        escalationReason: conversations.escalationReason,
+        priceFlagged: conversations.priceFlagged,
+        lastCustomerMessageAt: conversations.lastCustomerMessageAt,
+        updatedAt: conversations.updatedAt,
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .innerJoin(customers, eq(contacts.customerId, customers.id))
+      .where(cond)
+      .orderBy(desc(conversations.updatedAt));
+  });
+}
+
+export async function takeOverConversation(
+  pool: Pool,
+  scope: LabScope,
+  conversationId: string,
+): Promise<ConversationRecord> {
+  assertPermission(scope, "inbox:act");
+  const now = new Date();
+
+  await withLabTransaction(pool, scope, async (tx) => {
+    const updated = await tx
+      .update(conversations)
+      .set({
+        owner: "human",
+        takenOverAt: now,
+        takenOverBy: scope.actorId,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      )
+      .returning({ id: conversations.id });
+
+    if (!updated[0]) throw new NotFoundError("Conversation", conversationId);
+
+    await tx.insert(auditLogs).values({
+      labId: scope.labId,
+      actorUserId: scope.actorId,
+      actorRole: scope.role,
+      action: "inbox.conversation.taken_over",
+      entityType: "conversation",
+      entityId: conversationId,
+      metadata: {},
+    });
+  });
+
+  const conv = await findOrCreateConversation(pool, scope, {
+    contactId: "",
+    channel: "web_simulator",
+    conversationId,
+  });
+  return conv;
+}
+
+export async function handBackToAi(
+  pool: Pool,
+  scope: LabScope,
+  conversationId: string,
+): Promise<ConversationRecord> {
+  assertPermission(scope, "inbox:act");
+  const now = new Date();
+
+  await withLabTransaction(pool, scope, async (tx) => {
+    const updated = await tx
+      .update(conversations)
+      .set({
+        owner: "ai",
+        escalationReason: null,
+        takenOverAt: null,
+        takenOverBy: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      )
+      .returning({ id: conversations.id });
+
+    if (!updated[0]) throw new NotFoundError("Conversation", conversationId);
+
+    await tx.insert(auditLogs).values({
+      labId: scope.labId,
+      actorUserId: scope.actorId,
+      actorRole: scope.role,
+      action: "inbox.conversation.handed_back_to_ai",
+      entityType: "conversation",
+      entityId: conversationId,
+      metadata: {},
+    });
+  });
+
+  return findOrCreateConversation(pool, scope, {
+    contactId: "",
+    channel: "web_simulator",
+    conversationId,
+  });
+}
+
+export async function sendStaffReply(
+  pool: Pool,
+  scope: LabScope,
+  conversationId: string,
+  input: { body: string; templateName?: string | null },
+): Promise<{ conversation: ConversationRecord; message: MessageRecord }> {
+  assertPermission(scope, "inbox:act");
+  const body = input.body.trim();
+  if (!body) {
+    throw new ValidationError("Reply message cannot be empty");
+  }
+
+  const existing = await findOrCreateConversation(pool, scope, {
+    contactId: "",
+    channel: "web_simulator",
+    conversationId,
+  });
+
+  // Enforce WhatsApp 24-hour session window guard (R10)
+  assertCanSendFreeformReply({
+    channel: existing.channel,
+    lastCustomerMessageAt: existing.lastCustomerMessageAt,
+    templateName: input.templateName,
+  });
+
+  // Replying as staff automatically ensures human ownership
+  const conv =
+    existing.owner !== "human"
+      ? await takeOverConversation(pool, scope, conversationId)
+      : existing;
+
+  const message = await withLabTransaction(pool, scope, async (tx) => {
+    const inserted = await tx
+      .insert(messages)
+      .values({
+        labId: scope.labId,
+        conversationId,
+        direction: "outbound",
+        authorType: "staff",
+        authorUserId: scope.actorId,
+        body,
+        templateName: input.templateName ?? null,
+        deliveryStatus: "delivered",
+        metadata: {},
+      })
+      .returning({
+        id: messages.id,
+        conversationId: messages.conversationId,
+        direction: messages.direction,
+        authorType: messages.authorType,
+        body: messages.body,
+        deliveryStatus: messages.deliveryStatus,
+        metadata: messages.metadata,
+        createdAt: messages.createdAt,
+      });
+
+    await tx
+      .update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      );
+
+    return inserted[0]!;
+  });
+
+  return { conversation: conv, message };
+}
+
+export async function retryFailedMessage(
+  pool: Pool,
+  scope: LabScope,
+  messageId: string,
+): Promise<MessageRecord> {
+  assertPermission(scope, "inbox:act");
+
+  return withLabTransaction(pool, scope, async (tx) => {
+    const found = await tx
+      .select()
+      .from(messages)
+      .where(and(eq(messages.id, messageId), eq(messages.labId, scope.labId)))
+      .limit(1);
+
+    const msg = found[0];
+    if (!msg) throw new NotFoundError("Message", messageId);
+    if (msg.deliveryStatus !== "failed") {
+      throw new ValidationError("Only failed messages can be retried");
+    }
+
+    const updated = await tx
+      .update(messages)
+      .set({
+        deliveryStatus: "delivered",
+        deliveryError: null,
+      })
+      .where(and(eq(messages.id, messageId), eq(messages.labId, scope.labId)))
+      .returning({
+        id: messages.id,
+        conversationId: messages.conversationId,
+        direction: messages.direction,
+        authorType: messages.authorType,
+        body: messages.body,
+        deliveryStatus: messages.deliveryStatus,
+        metadata: messages.metadata,
+        createdAt: messages.createdAt,
+      });
+
+    await tx.insert(auditLogs).values({
+      labId: scope.labId,
+      actorUserId: scope.actorId,
+      actorRole: scope.role,
+      action: "inbox.message.retried",
+      entityType: "message",
+      entityId: messageId,
+      metadata: { conversationId: msg.conversationId },
+    });
+
+    return updated[0]!;
+  });
+}
+
+export async function runIdleAutoResumeForLab(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  idleHandbackHours: number,
+  now: Date = new Date(),
+): Promise<number> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    const humanConvs = await tx
+      .select({
+        id: conversations.id,
+        owner: conversations.owner,
+        updatedAt: conversations.updatedAt,
+      })
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.labId, scope.labId),
+          eq(conversations.owner, "human"),
+        ),
+      );
+
+    let resumed = 0;
+    for (const conv of humanConvs) {
+      if (
+        isIdleHandbackDue({
+          owner: conv.owner,
+          updatedAt: conv.updatedAt,
+          idleHandbackHours,
+          now,
+        })
+      ) {
+        await tx
+          .update(conversations)
+          .set({
+            owner: "ai",
+            takenOverAt: null,
+            takenOverBy: null,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(conversations.id, conv.id),
+              eq(conversations.labId, scope.labId),
+            ),
+          );
+
+        await tx.insert(auditLogs).values({
+          labId: scope.labId,
+          actorUserId: null,
+          actorRole: "system_worker",
+          action: "inbox.conversation.idle_auto_resumed",
+          entityType: "conversation",
+          entityId: conv.id,
+          metadata: { idleHandbackHours },
+        });
+        resumed++;
+      }
+    }
+
+    return resumed;
+  });
+}

@@ -1,0 +1,379 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  AlertTriangle,
+  Bot,
+  Hand,
+  RefreshCw,
+  Send,
+  ShieldAlert,
+  User,
+} from "lucide-react";
+
+interface ConversationItem {
+  id: string;
+  contactName: string;
+  companyName: string;
+  channel: "whatsapp" | "email" | "web_simulator";
+  owner: "ai" | "human" | "escalated";
+  escalationReason: string | null;
+  priceFlagged: boolean;
+  lastCustomerMessageAt: string;
+  updatedAt: string;
+}
+
+interface MessageItem {
+  id: string;
+  direction: "inbound" | "outbound";
+  authorType: "contact" | "ai" | "staff" | "campaign";
+  body: string;
+  deliveryStatus: "queued" | "sent" | "delivered" | "read" | "failed";
+  createdAt: string;
+}
+
+interface InboxClientProps {
+  initialConversations: ConversationItem[];
+  canAct: boolean;
+}
+
+const WHATSAPP_24H_MS = 24 * 60 * 60 * 1000;
+
+export function InboxClient({
+  initialConversations,
+  canAct,
+}: InboxClientProps) {
+  const [conversations, setConversations] =
+    useState<ConversationItem[]>(initialConversations);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialConversations[0]?.id ?? null,
+  );
+  const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [replyText, setReplyText] = useState("");
+  const [templateName, setTemplateName] = useState("lab_followup_v1");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const selected = conversations.find((c) => c.id === selectedId) ?? null;
+  const whatsappExpired =
+    selected?.channel === "whatsapp" &&
+    Date.now() - new Date(selected.lastCustomerMessageAt).getTime() >=
+      WHATSAPP_24H_MS;
+
+  useEffect(() => {
+    if (!selectedId) {
+      setMessages([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/inbox/conversations/${selectedId}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) setMessages(data.messages ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  async function handleTakeOver() {
+    if (!selectedId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/inbox/conversations/${selectedId}/takeover`,
+        { method: "POST" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Failed to take over");
+        return;
+      }
+      setConversations((prev) =>
+        prev.map((c) => (c.id === selectedId ? { ...c, ...data.conversation } : c)),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleHandBack() {
+    if (!selectedId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/inbox/conversations/${selectedId}/handback`,
+        { method: "POST" },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Failed to hand back");
+        return;
+      }
+      setConversations((prev) =>
+        prev.map((c) => (c.id === selectedId ? { ...c, ...data.conversation } : c)),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSendReply(e: FormEvent) {
+    e.preventDefault();
+    if (!selectedId || !replyText.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/inbox/conversations/${selectedId}/reply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          body: replyText,
+          templateName: whatsappExpired ? templateName : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Could not send reply");
+        return;
+      }
+      setMessages((prev) => [...prev, data.message]);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === selectedId ? { ...c, ...data.conversation } : c,
+        ),
+      );
+      setReplyText("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRetryMessage(messageId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/inbox/messages/${messageId}/retry`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Retry failed");
+        return;
+      }
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? data.message : m)),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Inbox</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Live and past conversations across WhatsApp, Email, and Web Simulator with instant human takeover.
+        </p>
+      </div>
+
+      {conversations.length === 0 ? (
+        <p className="text-sm text-slate-500 border-t border-slate-200 pt-6">
+          No conversations yet. Send a message in the Web Simulator to see it appear here live.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-slate-200 pt-6">
+          {/* Conversation list */}
+          <aside className="lg:col-span-4 divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">
+            {conversations.map((conv) => (
+              <button
+                key={conv.id}
+                type="button"
+                onClick={() => setSelectedId(conv.id)}
+                className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
+                  conv.id === selectedId ? "bg-slate-50" : "bg-white hover:bg-slate-50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-sm text-slate-900 truncate">
+                    {conv.contactName}
+                  </span>
+                  <span className="text-[11px] uppercase tracking-wider text-slate-500">
+                    {conv.channel.replace("_", " ")}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 truncate mt-0.5">
+                  {conv.companyName}
+                </div>
+                <div className="flex items-center gap-2 mt-2 text-[11px]">
+                  <span
+                    className={`font-semibold uppercase ${
+                      conv.owner === "ai"
+                        ? "text-emerald-700"
+                        : conv.owner === "escalated"
+                          ? "text-amber-700"
+                          : "text-blue-700"
+                    }`}
+                  >
+                    {conv.owner}
+                  </span>
+                  {conv.priceFlagged && (
+                    <span className="inline-flex items-center gap-1 text-orange-700 font-medium">
+                      <ShieldAlert className="h-3 w-3" />
+                      Price flagged
+                    </span>
+                  )}
+                </div>
+              </button>
+            ))}
+          </aside>
+
+          {/* Active thread */}
+          <section className="lg:col-span-8 flex flex-col border border-slate-200 rounded-lg overflow-hidden min-h-[460px]">
+            {selected && (
+              <>
+                <div className="border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {selected.contactName} ·{" "}
+                      <span className="font-normal text-slate-600">
+                        {selected.companyName}
+                      </span>
+                    </div>
+                    {selected.escalationReason && (
+                      <div className="inline-flex items-center gap-1 text-xs text-amber-800 mt-0.5">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        {selected.escalationReason}
+                      </div>
+                    )}
+                  </div>
+
+                  {canAct && (
+                    <div className="flex items-center gap-2">
+                      {selected.owner === "ai" ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleTakeOver}
+                          className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Hand className="h-3.5 w-3.5" />
+                          Take Over
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleHandBack}
+                          className="inline-flex items-center gap-1.5 rounded border border-emerald-600 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Bot className="h-3.5 w-3.5" />
+                          Hand back to AI
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[420px]">
+                  {messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`flex gap-2 ${
+                        m.direction === "outbound" ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      {m.direction === "inbound" && (
+                        <User className="h-4 w-4 text-slate-400 mt-1 shrink-0" />
+                      )}
+                      <div className="max-w-[82%] space-y-1">
+                        <div
+                          className={`rounded-lg px-3.5 py-2 text-sm whitespace-pre-line ${
+                            m.direction === "outbound"
+                              ? m.authorType === "staff"
+                                ? "bg-slate-900 text-white"
+                                : "border border-orange-200 bg-orange-50/40 text-slate-900"
+                              : "border border-slate-200 bg-white text-slate-800"
+                          }`}
+                        >
+                          {m.body}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                          <span>{m.authorType}</span>
+                          {m.deliveryStatus === "failed" && canAct && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRetryMessage(m.id)}
+                              className="inline-flex items-center gap-1 text-red-600 font-medium hover:underline cursor-pointer"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              Failed — Retry
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {error && (
+                  <p className="px-4 py-2 text-xs text-red-600 border-t border-red-100">
+                    {error}
+                  </p>
+                )}
+
+                {canAct && (
+                  <form
+                    onSubmit={handleSendReply}
+                    className="border-t border-slate-200 p-3 space-y-2"
+                  >
+                    {whatsappExpired && (
+                      <div className="flex items-center justify-between gap-2 text-xs text-amber-800">
+                        <span>
+                          WhatsApp 24-hour window expired — select an approved template:
+                        </span>
+                        <select
+                          value={templateName}
+                          onChange={(e) => setTemplateName(e.target.value)}
+                          className="rounded border border-amber-300 bg-white px-2 py-1 text-xs"
+                        >
+                          <option value="lab_followup_v1">lab_followup_v1</option>
+                          <option value="quotation_ready_v1">quotation_ready_v1</option>
+                        </select>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        disabled={busy}
+                        placeholder={
+                          whatsappExpired
+                            ? "Template variable text..."
+                            : "Reply as lab staff (pauses AI automatically)..."
+                        }
+                        className="flex-1 rounded border border-slate-300 px-3 py-2 text-sm focus:border-orange-600 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busy || !replyText.trim()}
+                        className="inline-flex items-center gap-1.5 rounded bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Send
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
