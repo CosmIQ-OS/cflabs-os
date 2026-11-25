@@ -50,9 +50,11 @@ export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Data Sync &amp; Import</h1>
-        <p className="text-sm text-slate-600 mt-1">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
+          Data Sync &amp; Import
+        </h1>
+        <p className="text-sm text-slate-600 leading-6 max-w-2xl">
           Import Customers/Contacts or Services via CSV/Excel. Valid rows commit cleanly while invalid rows surface in the row-level error report. Existing opted-out consent flags are never overwritten.
         </p>
       </div>
@@ -61,12 +63,12 @@ export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
         onSubmit={handleUpload}
         className="border-y border-slate-200 py-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end"
       >
-        <label className="space-y-1 text-sm">
+        <label className="space-y-1.5 text-sm">
           <span className="font-medium text-slate-700">Target Entity</span>
           <select
             value={targetEntity}
             onChange={(e) => setTargetEntity(e.target.value as "customers" | "services")}
-            className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="w-full min-h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
           >
             <option value="customers">Customers &amp; Contacts</option>
             <option value="services">Service Catalog</option>
@@ -74,12 +76,12 @@ export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
         </label>
 
         {targetEntity === "customers" && (
-          <label className="space-y-1 text-sm">
+          <label className="space-y-1.5 text-sm">
             <span className="font-medium text-slate-700">Default Consent (if unspecified)</span>
             <select
               value={defaultConsent}
               onChange={(e) => setDefaultConsent(e.target.value as "unknown" | "opted_in")}
-              className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="unknown">Unknown (require explicit consent)</option>
               <option value="opted_in">Opted In (lab confirms prior consent)</option>
@@ -87,19 +89,19 @@ export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
           </label>
         )}
 
-        <label className="space-y-1 text-sm">
+        <label className="space-y-1.5 text-sm">
           <span className="font-medium text-slate-700">CSV or Excel (.xlsx)</span>
           <input
             type="file"
             required
             accept=".csv,.xlsx"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-xs font-medium"
+            className="block w-full min-h-10 text-xs text-slate-600 file:mr-3 file:min-h-10 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-xs font-medium"
           />
         </label>
 
         <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Expected CSV headers ({targetEntity === "customers"
               ? "source_id, company_name, contact_name, phone, email, gstin, tags, marketing_consent"
               : "source_id, name, category, description, accepted_sample_types, sample_quantity, standards, turnaround_time"})
@@ -107,9 +109,9 @@ export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
           <button
             type="submit"
             disabled={busy || !file}
-            className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Upload className="h-4 w-4" />
             {busy ? "Importing..." : "Run Import"}
           </button>
         </div>
@@ -122,7 +124,7 @@ export function SyncClient({ initialRuns }: { initialRuns: SyncRunItem[] }) {
       </form>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+        <h2 className="text-base font-semibold text-slate-900">
           Sync History
         </h2>
         {runs.length === 0 ? (

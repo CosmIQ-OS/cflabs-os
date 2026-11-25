@@ -79,11 +79,11 @@ export function SettingsClient({
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
           Channel Settings (BYO Credentials)
         </h1>
-        <p className="text-sm text-slate-600 mt-1">
+        <p className="text-sm text-slate-600 leading-6 max-w-2xl">
           Connect your Lab&apos;s own Meta WhatsApp Business Account and Brevo account so messaging fees bill directly to your Lab. Secrets are encrypted at rest with AES-256-GCM.
         </p>
       </div>
@@ -136,7 +136,7 @@ export function SettingsClient({
               required
               value={waPhoneNumberId}
               onChange={(e) => setWaPhoneNumberId(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -144,7 +144,7 @@ export function SettingsClient({
             <input
               value={waWabaId}
               onChange={(e) => setWaWabaId(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -155,7 +155,7 @@ export function SettingsClient({
               value={waAccessToken}
               onChange={(e) => setWaAccessToken(e.target.value)}
               placeholder="EAAG..."
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -165,7 +165,7 @@ export function SettingsClient({
               type="password"
               value={waAppSecret}
               onChange={(e) => setWaAppSecret(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -175,14 +175,14 @@ export function SettingsClient({
               value={waVerifyToken}
               onChange={(e) => setWaVerifyToken(e.target.value)}
               placeholder="cflabs-verify-token"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
 
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />
             Encrypt &amp; Save WhatsApp
@@ -228,7 +228,7 @@ export function SettingsClient({
               value={brevoApiKey}
               onChange={(e) => setBrevoApiKey(e.target.value)}
               placeholder="xkeysib-..."
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -239,7 +239,7 @@ export function SettingsClient({
               value={brevoSenderEmail}
               onChange={(e) => setBrevoSenderEmail(e.target.value)}
               placeholder="enquiries@malabarlabs.in"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -249,7 +249,7 @@ export function SettingsClient({
               value={brevoSenderName}
               onChange={(e) => setBrevoSenderName(e.target.value)}
               placeholder="Malabar Spice Analytical Labs"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="block space-y-1 text-sm">
@@ -259,14 +259,14 @@ export function SettingsClient({
               type="password"
               value={brevoWebhookSecret}
               onChange={(e) => setBrevoWebhookSecret(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </label>
 
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />
             Encrypt &amp; Save Brevo

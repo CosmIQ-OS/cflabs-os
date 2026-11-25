@@ -64,9 +64,11 @@ export function LeadsClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Leads Pipeline</h1>
-        <p className="text-sm text-slate-600 mt-1">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
+          Leads Pipeline
+        </h1>
+        <p className="text-sm text-slate-600 leading-6 max-w-2xl">
           Structured service requests captured progressively by Enquiry AI across all channels.
         </p>
       </div>
@@ -77,10 +79,10 @@ export function LeadsClient({
             key={st}
             type="button"
             onClick={() => setFilter(st)}
-            className={`rounded px-3 py-1 text-xs font-medium cursor-pointer ${
+            className={`min-h-10 rounded-md px-3.5 py-2 text-xs font-medium cursor-pointer ${
               filter === st
                 ? "bg-slate-900 text-white"
-                : "border border-slate-200 text-slate-600 hover:border-slate-400"
+                : "border border-slate-200 text-slate-700 hover:border-slate-400"
             }`}
           >
             {st}
@@ -112,7 +114,7 @@ export function LeadsClient({
                     onChange={(e) =>
                       void handleStatusChange(lead.id, e.target.value as LeadStatus)
                     }
-                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900"
+                    className="min-h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
                   >
                     {STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -131,7 +133,7 @@ export function LeadsClient({
                 <dl className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
                   {Object.entries(lead.intakeAnswers).map(([k, v]) => (
                     <div key={k} className="border-l-2 border-orange-500 pl-2.5 py-0.5">
-                      <dt className="font-mono text-slate-500">{k}</dt>
+                      <dt className="font-mono text-slate-600">{k}</dt>
                       <dd className="text-slate-900 font-medium">{v}</dd>
                     </div>
                   ))}
@@ -148,7 +150,7 @@ export function LeadsClient({
                       }
                     }}
                     placeholder="Add internal staff note (saves on blur)..."
-                    className="w-full rounded border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:border-orange-500 focus:outline-none"
+                    className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-orange-600"
                   />
                 </div>
               )}

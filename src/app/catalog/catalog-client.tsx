@@ -107,10 +107,12 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Service Catalog</h1>
-          <p className="text-sm text-slate-600 mt-1">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
+            Service Catalog
+          </h1>
+          <p className="text-sm text-slate-600 leading-6 max-w-2xl">
             Configure testing services, sample requirements, turnaround times, and Enquiry AI intake questions. Pricing stays isolated outside Base Plan.
           </p>
         </div>
@@ -118,7 +120,7 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800 cursor-pointer"
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             {showForm ? "Close form" : "Add Service"}
@@ -266,19 +268,19 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
             <article key={svc.id} className="py-6 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-orange-600">
+                  <span className="text-xs font-medium text-orange-700">
                     {svc.category}
                   </span>
-                  <h2 className="text-lg font-semibold text-slate-900">{svc.name}</h2>
+                  <h2 className="text-base font-semibold text-slate-900 mt-0.5">{svc.name}</h2>
                   {svc.description && (
-                    <p className="text-sm text-slate-600 mt-1">{svc.description}</p>
+                    <p className="text-sm text-slate-600 leading-6 mt-1 max-w-2xl">{svc.description}</p>
                   )}
                 </div>
                 {canWrite && (
                   <button
                     type="button"
                     onClick={() => handleDelete(svc.id)}
-                    className="text-slate-400 hover:text-red-600 cursor-pointer"
+                    className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-red-50 hover:text-red-700 cursor-pointer"
                     aria-label={`Delete ${svc.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -307,14 +309,14 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
 
               {svc.intakeQuestions.length > 0 && (
                 <div className="pt-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <div className="text-xs font-semibold text-slate-700 mb-1.5">
                     Intake Questions ({svc.intakeQuestions.length})
                   </div>
                   <ol className="list-decimal list-inside space-y-1 text-xs text-slate-700">
                     {svc.intakeQuestions.map((q) => (
                       <li key={q.key}>
                         <span>{q.label}</span>{" "}
-                        <span className="text-slate-400">
+                        <span className="text-slate-600">
                           ({q.required ? "required" : "optional"})
                         </span>
                       </li>

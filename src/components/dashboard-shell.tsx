@@ -14,10 +14,12 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  Menu,
   MessageSquareCode,
   Settings,
   Target,
   Users,
+  X,
 } from "lucide-react";
 import type { UserRole } from "@/shared/scope";
 
@@ -67,6 +69,7 @@ export function DashboardShell({
   const router = useRouter();
   const [selectedLabId, setSelectedLabId] = useState(activeLab.id);
   const [switching, setSwitching] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   async function handleLabSwitch(labId: string) {
     setSelectedLabId(labId);
@@ -91,80 +94,138 @@ export function DashboardShell({
     router.refresh();
   }
 
-  return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-5">
-          <div className="flex items-center gap-2.5">
-            <Link href="/dashboard" className="text-base font-semibold tracking-tight text-slate-900">
-              CFLabs OS
+  function renderNavLinks(onNavigate?: () => void) {
+    return (
+      <nav className="flex flex-col gap-1" aria-label="Primary">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              className={`min-h-10 inline-flex items-center gap-2.5 rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                active
+                  ? "bg-slate-900 text-white font-medium"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-100"
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{item.label}</span>
             </Link>
-            <span className="text-slate-300">/</span>
-            {user.role === "cosmiq_operator" && accessibleLabs.length > 1 ? (
-              <label className="inline-flex items-center gap-1.5 text-sm text-slate-700">
-                <Building2 className="h-4 w-4 text-orange-600" />
-                <select
-                  value={selectedLabId}
-                  disabled={switching}
-                  onChange={(e) => handleLabSwitch(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 text-sm font-medium text-slate-900"
-                >
-                  {accessibleLabs.map((lab) => (
-                    <option key={lab.id} value={lab.id}>
-                      {lab.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
-                <Building2 className="h-4 w-4 text-orange-600" />
-                {activeLab.name}
-              </span>
-            )}
-          </div>
+          );
+        })}
+      </nav>
+    );
+  }
 
-          <nav className="flex items-center gap-1" aria-label="Primary">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors ${
-                    active
-                      ? "bg-slate-900 text-white font-medium"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+  return (
+    <div className="min-h-screen bg-white text-slate-900 lg:flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col border-r border-slate-200 bg-slate-50/60">
+        <div className="h-14 px-5 flex items-center border-b border-slate-200">
+          <Link
+            href="/dashboard"
+            className="min-h-10 inline-flex items-center text-base font-semibold tracking-tight text-slate-900"
+          >
+            CFLabs OS
+          </Link>
         </div>
-
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <div className="text-sm font-medium text-slate-900">{user.name}</div>
-            <div className="text-xs uppercase tracking-wider text-slate-500">
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          {renderNavLinks()}
+        </div>
+        <div className="border-t border-slate-200 p-4 space-y-3">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-slate-900 truncate">
+              {user.name}
+            </div>
+            <div className="text-xs text-slate-600 capitalize">
               {user.role.replace("_", " ")}
             </div>
           </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            className="w-full min-h-10 inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-400 hover:text-slate-900 cursor-pointer"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-4 w-4" />
             Sign out
           </button>
         </div>
-      </header>
+      </aside>
 
-      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+      {/* Right Column: Compact Top Bar + Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-14 border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 bg-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="lg:hidden min-h-10 min-w-10 inline-flex items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+
+            <Building2 className="h-4 w-4 text-orange-600 shrink-0" />
+            {user.role === "cosmiq_operator" && accessibleLabs.length > 1 ? (
+              <select
+                aria-label="Active Lab"
+                value={selectedLabId}
+                disabled={switching}
+                onChange={(e) => handleLabSwitch(e.target.value)}
+                className="min-h-10 flex-1 min-w-0 w-full sm:w-auto sm:max-w-xs truncate rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900"
+              >
+                {accessibleLabs.map((lab) => (
+                  <option key={lab.id} value={lab.id}>
+                    {lab.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-sm font-medium text-slate-800 truncate">
+                {activeLab.name}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden sm:inline text-xs text-slate-600">
+              {activeLab.timezone}
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="lg:hidden min-h-10 inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-b border-slate-200 bg-slate-50 px-4 py-4 space-y-3">
+            <div className="pb-2 border-b border-slate-200">
+              <div className="text-sm font-semibold text-slate-900">{user.name}</div>
+              <div className="text-xs text-slate-600 capitalize">
+                {user.role.replace("_", " ")}
+              </div>
+            </div>
+            {renderNavLinks(() => setMobileMenuOpen(false))}
+          </div>
+        )}
+
+        <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

@@ -154,9 +154,11 @@ export function MarketingClient({
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Marketing AI</h1>
-        <p className="text-sm text-slate-600 mt-1">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
+          Marketing AI
+        </h1>
+        <p className="text-sm text-slate-600 leading-6 max-w-2xl">
           Broadcast Meta-approved WhatsApp templates and Brevo email campaigns strictly to opted-in Contacts.
         </p>
       </div>
@@ -181,18 +183,18 @@ export function MarketingClient({
           </h2>
 
           <form onSubmit={handlePreview} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="space-y-1 text-sm">
+            <label className="space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">Campaign Name</span>
               <input
                 required
                 value={campaignName}
                 onChange={(e) => setCampaignName(e.target.value)}
                 placeholder="e.g., November EU Spice Harvest Alert"
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label className="space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">Template</span>
               <select
                 value={templateId}
@@ -200,7 +202,7 @@ export function MarketingClient({
                   setTemplateId(e.target.value);
                   setPreview(null);
                 }}
-                className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full min-h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
               >
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -210,7 +212,7 @@ export function MarketingClient({
               </select>
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label className="space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">
                 Audience Tag Filter (optional)
               </span>
@@ -221,11 +223,11 @@ export function MarketingClient({
                   setPreview(null);
                 }}
                 placeholder="e.g., spice_export (leave blank for all opted-in)"
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
 
-            <label className="space-y-1 text-sm">
+            <label className="space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">
                 Custom Campaign Note ({"{{custom_note}}"})
               </span>
@@ -233,7 +235,7 @@ export function MarketingClient({
                 value={customNote}
                 onChange={(e) => setCustomNote(e.target.value)}
                 placeholder="Priority 72-hour EU MRL slots available this week."
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+                className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
 
@@ -241,7 +243,7 @@ export function MarketingClient({
               <button
                 type="submit"
                 disabled={busy || !selectedTemplate}
-                className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                className="min-h-10 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
               >
                 Preview Opted-In Audience
               </button>
@@ -282,7 +284,7 @@ export function MarketingClient({
       )}
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+        <h2 className="text-base font-semibold text-slate-900">
           Campaign History &amp; Delivery Reports
         </h2>
         {campaigns.length === 0 ? (

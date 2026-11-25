@@ -89,9 +89,11 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Knowledge Base</h1>
-        <p className="text-sm text-slate-600 mt-1">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
+          Knowledge Base
+        </h1>
+        <p className="text-sm text-slate-600 leading-6 max-w-2xl">
           Enquiry AI answers strictly from these approved FAQs, uploaded SOP documents (PDF, Markdown, TXT), and your Service Catalog.
         </p>
       </div>
@@ -105,7 +107,7 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
       {canWrite && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-y border-slate-200 py-6">
           <form onSubmit={handleFaqSubmit} className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+            <h2 className="text-base font-semibold text-slate-900">
               Add Structured FAQ
             </h2>
             <input
@@ -113,7 +115,7 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
               value={faqTitle}
               onChange={(e) => setFaqTitle(e.target.value)}
               placeholder="Question or topic title"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
             <textarea
               required
@@ -121,48 +123,48 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
               value={faqContent}
               onChange={(e) => setFaqContent(e.target.value)}
               placeholder="Approved lab answer..."
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={busy}
-              className="rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="min-h-10 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
             >
               Save FAQ
             </button>
           </form>
 
           <form onSubmit={handleDocUpload} className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+            <h2 className="text-base font-semibold text-slate-900">
               Upload Lab Document (PDF, MD, TXT)
             </h2>
             <input
               value={docTitle}
               onChange={(e) => setDocTitle(e.target.value)}
               placeholder="Optional display title"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
             <input
               type="file"
               required
               accept=".pdf,.md,.txt"
               onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium"
+              className="block w-full min-h-10 text-xs text-slate-600 file:mr-3 file:min-h-10 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2 file:text-xs file:font-medium"
             />
             <button
               type="submit"
               disabled={busy || !docFile}
-              className="inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
+              className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5" />
-              Upload & Index
+              <Upload className="h-4 w-4" />
+              Upload &amp; Index
             </button>
           </form>
         </div>
       )}
 
       {entries.length === 0 ? (
-        <p className="text-sm text-slate-500">No Knowledge Base entries for this Lab yet.</p>
+        <p className="text-sm text-slate-600">No Knowledge Base entries for this Lab yet.</p>
       ) : (
         <div className="divide-y divide-slate-200">
           {entries.map((entry) => (
@@ -176,21 +178,21 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
                   )}
                   <h3 className="text-sm font-semibold text-slate-900">{entry.title}</h3>
                   {entry.sourceFilename && (
-                    <span className="text-xs text-slate-400">({entry.sourceFilename})</span>
+                    <span className="text-xs text-slate-600">({entry.sourceFilename})</span>
                   )}
                 </div>
                 {canWrite && (
                   <button
                     type="button"
                     onClick={() => handleDelete(entry.id)}
-                    className="text-slate-400 hover:text-red-600 cursor-pointer"
+                    className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-red-50 hover:text-red-700 cursor-pointer"
                     aria-label={`Delete ${entry.title}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
               </div>
-              <p className="text-sm text-slate-600 whitespace-pre-line">{entry.content}</p>
+              <p className="text-sm text-slate-600 leading-6 max-w-2xl whitespace-pre-line">{entry.content}</p>
             </article>
           ))}
         </div>

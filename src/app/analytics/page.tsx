@@ -95,7 +95,7 @@ export default async function AnalyticsPage() {
 
           <section className="grid grid-cols-1 md:grid-cols-2 gap-10">
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+              <h2 className="text-base font-semibold text-slate-900">
                 Leads Funnel
               </h2>
               <dl className="divide-y divide-slate-100 text-sm">
@@ -109,7 +109,7 @@ export default async function AnalyticsPage() {
             </div>
 
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+              <h2 className="text-base font-semibold text-slate-900">
                 Marketing Campaigns
               </h2>
               <dl className="divide-y divide-slate-100 text-sm">

@@ -46,15 +46,15 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-white">
       <div className="w-full max-w-md space-y-8">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-orange-600">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-700">
             <ShieldCheck className="h-4 w-4" />
             CosmIQ OS · Base Plan
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
-            CFLabs OS
+          <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
+            Sign in to CFLabs OS
           </h1>
-          <p className="text-sm text-slate-600">
-            Sign in to your food testing laboratory workspace.
+          <p className="text-sm text-slate-600 leading-6">
+            Access your food testing laboratory enquiry, lead, and marketing workspace.
           </p>
         </div>
 
@@ -69,7 +69,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-orange-600 focus:outline-none"
+              className="w-full min-h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-orange-600"
               placeholder="admin@malabarlabs.in"
             />
           </div>
@@ -84,7 +84,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-orange-600 focus:outline-none"
+              className="w-full min-h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-orange-600"
             />
           </div>
 
@@ -97,15 +97,15 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="w-full min-h-11 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <div className="border-t border-slate-200 pt-5 space-y-2">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-            Demo roles (password: demo12345)
+        <div className="border-t border-slate-200 pt-6 space-y-3">
+          <p className="text-xs font-medium text-slate-600">
+            Demo roles (password: <code className="text-slate-900">demo12345</code>)
           </p>
           <div className="flex flex-wrap gap-2">
             {DEMO_ACCOUNTS.map((acc) => (
@@ -116,7 +116,7 @@ export default function LoginPage() {
                   setEmail(acc.email);
                   setPassword("demo12345");
                 }}
-                className="rounded border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:border-orange-500 hover:text-orange-700 cursor-pointer"
+                className="min-h-10 rounded-md border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:border-orange-500 hover:text-orange-700 cursor-pointer"
               >
                 {acc.label}
               </button>

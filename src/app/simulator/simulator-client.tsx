@@ -133,21 +133,21 @@ export function SimulatorClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
             Web Chat Simulator
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Live customer demo for <strong>{labName}</strong> running through the exact same Enquiry AI, Pricing Firewall, and Progressive Lead pipeline as WhatsApp &amp; Email.
+          <p className="text-sm text-slate-600 leading-6 max-w-2xl">
+            Live customer demo for <strong className="text-slate-900">{labName}</strong> running through the exact same Enquiry AI, Pricing Firewall, and Progressive Lead pipeline as WhatsApp &amp; Email.
           </p>
         </div>
         <button
           type="button"
           onClick={resetSession}
-          className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-500 cursor-pointer"
+          className="min-h-10 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
+          <RotateCcw className="h-4 w-4" />
           New Demo Session
         </button>
       </div>
@@ -159,7 +159,7 @@ export function SimulatorClient({
             type="button"
             disabled={sending}
             onClick={() => void sendMessage(prompt.text)}
-            className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-orange-500 hover:text-orange-700 disabled:opacity-50 cursor-pointer"
+            className="min-h-10 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-orange-500 hover:text-orange-700 disabled:opacity-50 cursor-pointer"
           >
             {prompt.label}
           </button>
@@ -168,22 +168,22 @@ export function SimulatorClient({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 border-t border-slate-200 pt-6">
         {/* Left: Chat Thread */}
-        <section className="lg:col-span-7 flex flex-col min-h-[460px] border border-slate-200 rounded-lg overflow-hidden">
-          <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-600">
+        <section className="lg:col-span-7 flex flex-col min-h-[460px] border border-slate-200 rounded-lg overflow-hidden bg-white">
+          <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50/60">
             <span className="font-semibold text-slate-900">
               Simulated Customer (Kerala Spice Exporters)
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-              <Sparkles className="h-3 w-3 text-orange-600" />
+            <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-700">
+              <Sparkles className="h-3.5 w-3.5 text-orange-600" />
               {provider}
             </span>
           </div>
 
           <div className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[440px]">
             {messages.length === 0 ? (
-              <div className="text-sm text-slate-500 py-12 text-center space-y-1">
+              <div className="text-sm text-slate-600 py-12 text-center space-y-1.5">
                 <p>Click any demo prompt above or type a customer message below.</p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600">
                   {geminiConfigured
                     ? "Live Gemini AI connected via GEMINI_API_KEY."
                     : "Running in deterministic fallback mode (add GEMINI_API_KEY in .env for live Gemini)."}
@@ -201,16 +201,16 @@ export function SimulatorClient({
                     <Bot className="h-5 w-5 text-orange-600 shrink-0 mt-1" />
                   )}
                   <div
-                    className={`max-w-[82%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-line ${
+                    className={`max-w-[82%] rounded-lg px-3.5 py-2.5 text-sm leading-6 whitespace-pre-line ${
                       m.direction === "inbound"
                         ? "bg-slate-900 text-white"
-                        : "border border-slate-200 bg-white text-slate-800"
+                        : "border border-slate-200 bg-slate-50/50 text-slate-800"
                     }`}
                   >
                     {m.body}
                   </div>
                   {m.direction === "inbound" && (
-                    <User className="h-5 w-5 text-slate-400 shrink-0 mt-1" />
+                    <User className="h-5 w-5 text-slate-500 shrink-0 mt-1" />
                   )}
                 </div>
               ))
@@ -236,14 +236,14 @@ export function SimulatorClient({
                   ? "Type a customer message..."
                   : "Conversation escalated — AI paused (start new session to test again)"
               }
-              className="flex-1 rounded border border-slate-300 px-3 py-2 text-sm focus:border-orange-600 focus:outline-none"
+              className="flex-1 min-w-0 min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-orange-600"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="inline-flex items-center gap-1.5 rounded bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
+              className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
             >
-              <Send className="h-3.5 w-3.5" />
+              <Send className="h-4 w-4" />
               {sending ? "..." : "Send"}
             </button>
           </form>
@@ -252,11 +252,11 @@ export function SimulatorClient({
         {/* Right: Live AI, Firewall & Progressive Lead Inspector */}
         <aside className="lg:col-span-5 space-y-6 text-sm">
           <div className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <h2 className="text-base font-semibold text-slate-900">
               Live Guardrails &amp; Ownership
             </h2>
-            <div className="space-y-2 border-y border-slate-200 py-3">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2.5 border-y border-slate-200 py-3">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600">Conversation Owner</span>
                 <span
                   className={`font-semibold uppercase text-xs ${
@@ -266,7 +266,7 @@ export function SimulatorClient({
                   {owner}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600">Pricing Firewall</span>
                 {priceFlagged ? (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700">
@@ -290,13 +290,13 @@ export function SimulatorClient({
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <h2 className="text-base font-semibold text-slate-900">
               Grounding Sources Used
             </h2>
             {groundingTitles.length === 0 ? (
-              <p className="text-xs text-slate-400">None referenced on last turn.</p>
+              <p className="text-xs text-slate-600">None referenced on last turn.</p>
             ) : (
-              <ul className="space-y-1 text-xs text-slate-700">
+              <ul className="space-y-1.5 text-xs text-slate-700">
                 {groundingTitles.map((title) => (
                   <li key={title} className="inline-flex items-center gap-1.5 mr-3">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -308,21 +308,21 @@ export function SimulatorClient({
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <h2 className="text-base font-semibold text-slate-900">
               Progressive Lead Capture
             </h2>
             {!lead ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600 leading-5">
                 No Lead created yet — ask about a testing service (like Spice Testing) to watch structured intake populate live.
               </p>
             ) : (
               <div className="border-t border-slate-200 pt-3 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">
                     {lead.serviceName ?? lead.requestedServiceText ?? "Service Request"}
                   </span>
                   <span
-                    className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                    className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
                       lead.status === "New"
                         ? "bg-emerald-100 text-emerald-800"
                         : lead.status === "Unsupported"
@@ -333,14 +333,14 @@ export function SimulatorClient({
                     {lead.status}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   {lead.contactName} · {lead.companyName}
                 </p>
                 {Object.keys(lead.intakeAnswers).length > 0 && (
                   <dl className="pt-2 space-y-1.5 text-xs">
                     {Object.entries(lead.intakeAnswers).map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-4 border-b border-slate-100 pb-1">
-                        <dt className="font-mono text-slate-500">{k}</dt>
+                        <dt className="font-mono text-slate-600">{k}</dt>
                         <dd className="text-slate-900 text-right font-medium">{v}</dd>
                       </div>
                     ))}
