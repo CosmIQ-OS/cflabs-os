@@ -23,7 +23,11 @@
 import { and, asc, eq, gt } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { withLabTransaction, withSystemTransaction } from "@/db/client";
+import {
+  getSystemReadDb,
+  withLabTransaction,
+  withSystemTransaction,
+} from "@/db/client";
 import { auditLogs, labs, sessions, users } from "@/db/schema";
 import {
   ConflictError,
@@ -160,53 +164,52 @@ export async function resolveSession(
     throw new UnauthorizedError();
   }
   const tokenHash = hashSessionToken(rawToken);
+  const db = getSystemReadDb(pool);
 
-  return withSystemTransaction(pool, async (tx) => {
-    const rows = await tx
-      .select({
-        sessionId: sessions.id,
-        userId: users.id,
-        email: users.email,
-        userName: users.name,
-        role: users.role,
-        labId: labs.id,
-        labName: labs.name,
-        labSlug: labs.slug,
-        labTimezone: labs.timezone,
-      })
-      .from(sessions)
-      .innerJoin(users, eq(sessions.userId, users.id))
-      .innerJoin(labs, eq(sessions.activeLabId, labs.id))
-      .where(
-        and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())),
-      )
-      .limit(1);
+  const rows = await db
+    .select({
+      sessionId: sessions.id,
+      userId: users.id,
+      email: users.email,
+      userName: users.name,
+      role: users.role,
+      labId: labs.id,
+      labName: labs.name,
+      labSlug: labs.slug,
+      labTimezone: labs.timezone,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .innerJoin(labs, eq(sessions.activeLabId, labs.id))
+    .where(
+      and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())),
+    )
+    .limit(1);
 
-    const row = rows[0];
-    if (!row) {
-      throw new UnauthorizedError("Session expired or invalid");
-    }
+  const row = rows[0];
+  if (!row) {
+    throw new UnauthorizedError("Session expired or invalid");
+  }
 
-    return {
-      scope: {
-        labId: row.labId,
-        actorId: row.userId,
-        role: row.role,
-      },
-      user: {
-        id: row.userId,
-        email: row.email,
-        name: row.userName,
-        role: row.role,
-      },
-      activeLab: {
-        id: row.labId,
-        name: row.labName,
-        slug: row.labSlug,
-        timezone: row.labTimezone,
-      },
-    };
-  });
+  return {
+    scope: {
+      labId: row.labId,
+      actorId: row.userId,
+      role: row.role,
+    },
+    user: {
+      id: row.userId,
+      email: row.email,
+      name: row.userName,
+      role: row.role,
+    },
+    activeLab: {
+      id: row.labId,
+      name: row.labName,
+      slug: row.labSlug,
+      timezone: row.labTimezone,
+    },
+  };
 }
 
 export async function logoutSession(
@@ -224,19 +227,9 @@ export async function listAccessibleLabs(
   pool: Pool,
   scope: LabScope,
 ): Promise<Array<{ id: string; name: string; slug: string; timezone: string }>> {
-  return withSystemTransaction(pool, async (tx) => {
-    if (scope.role === "cosmiq_operator") {
-      return tx
-        .select({
-          id: labs.id,
-          name: labs.name,
-          slug: labs.slug,
-          timezone: labs.timezone,
-        })
-        .from(labs)
-        .orderBy(asc(labs.createdAt));
-    }
-    return tx
+  const db = getSystemReadDb(pool);
+  if (scope.role === "cosmiq_operator") {
+    return db
       .select({
         id: labs.id,
         name: labs.name,
@@ -244,8 +237,17 @@ export async function listAccessibleLabs(
         timezone: labs.timezone,
       })
       .from(labs)
-      .where(eq(labs.id, scope.labId));
-  });
+      .orderBy(asc(labs.createdAt));
+  }
+  return db
+    .select({
+      id: labs.id,
+      name: labs.name,
+      slug: labs.slug,
+      timezone: labs.timezone,
+    })
+    .from(labs)
+    .where(eq(labs.id, scope.labId));
 }
 
 export async function switchActiveLab(
@@ -338,17 +340,16 @@ export async function findLabBySlug(
   pool: Pool,
   slug: string,
 ): Promise<{ id: string; name: string; slug: string; timezone: string } | null> {
-  return withSystemTransaction(pool, async (tx) => {
-    const rows = await tx
-      .select({
-        id: labs.id,
-        name: labs.name,
-        slug: labs.slug,
-        timezone: labs.timezone,
-      })
-      .from(labs)
-      .where(and(eq(labs.slug, slug), eq(labs.status, "active")))
-      .limit(1);
-    return rows[0] ?? null;
-  });
+  const db = getSystemReadDb(pool);
+  const rows = await db
+    .select({
+      id: labs.id,
+      name: labs.name,
+      slug: labs.slug,
+      timezone: labs.timezone,
+    })
+    .from(labs)
+    .where(and(eq(labs.slug, slug), eq(labs.status, "active")))
+    .limit(1);
+  return rows[0] ?? null;
 }

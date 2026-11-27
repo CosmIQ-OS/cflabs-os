@@ -20,7 +20,7 @@
  *   - Overwrite an existing `opted_out` consent flag during enrichment.
  */
 
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import type { Pool } from "pg";
 import { withLabTransaction } from "@/db/client";
 import { contacts, customers, type ConsentState } from "@/db/schema";
@@ -211,6 +211,7 @@ export interface CustomerWithContacts {
 export async function listCustomersWithContacts(
   pool: Pool,
   scope: LabScope,
+  limit = 100,
 ): Promise<CustomerWithContacts[]> {
   assertPermission(scope, "customers:read");
   return withLabTransaction(pool, scope, async (tx) => {
@@ -218,12 +219,23 @@ export async function listCustomersWithContacts(
       .select()
       .from(customers)
       .where(eq(customers.labId, scope.labId))
-      .orderBy(desc(customers.updatedAt));
+      .orderBy(desc(customers.updatedAt))
+      .limit(limit);
 
+    if (customerRows.length === 0) {
+      return [];
+    }
+
+    const customerIds = customerRows.map((c) => c.id);
     const contactRows = await tx
       .select()
       .from(contacts)
-      .where(eq(contacts.labId, scope.labId));
+      .where(
+        and(
+          eq(contacts.labId, scope.labId),
+          inArray(contacts.customerId, customerIds),
+        ),
+      );
 
     const byCustomer = new Map<string, CustomerWithContacts["contacts"]>();
     for (const c of contactRows) {

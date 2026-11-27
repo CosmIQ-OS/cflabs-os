@@ -4,22 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Plus, ShieldCheck } from "lucide-react";
-import {
-  DashboardShell,
-  type LabSummary,
-  type ShellUser,
-} from "@/components/dashboard-shell";
+import type { LabSummary, ShellUser } from "@/components/dashboard-shell";
 
 interface DashboardClientProps {
   user: ShellUser;
   activeLab: LabSummary;
-  accessibleLabs: LabSummary[];
 }
 
 export function DashboardClient({
   user,
   activeLab,
-  accessibleLabs,
 }: DashboardClientProps) {
   const router = useRouter();
   const [newLabName, setNewLabName] = useState("");
@@ -58,12 +52,7 @@ export function DashboardClient({
   }
 
   return (
-    <DashboardShell
-      user={user}
-      activeLab={activeLab}
-      accessibleLabs={accessibleLabs}
-    >
-      <div className="space-y-8">
+    <div className="space-y-8">
         <section className="space-y-2">
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
             <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -212,7 +201,6 @@ export function DashboardClient({
             )}
           </section>
         )}
-      </div>
-    </DashboardShell>
+    </div>
   );
 }

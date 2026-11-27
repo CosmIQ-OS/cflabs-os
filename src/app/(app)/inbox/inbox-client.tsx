@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -35,6 +35,7 @@ interface MessageItem {
 
 interface InboxClientProps {
   initialConversations: ConversationItem[];
+  initialMessages?: MessageItem[];
   canAct: boolean;
 }
 
@@ -42,6 +43,7 @@ const WHATSAPP_24H_MS = 24 * 60 * 60 * 1000;
 
 export function InboxClient({
   initialConversations,
+  initialMessages = [],
   canAct,
 }: InboxClientProps) {
   const [conversations, setConversations] =
@@ -49,7 +51,8 @@ export function InboxClient({
   const [selectedId, setSelectedId] = useState<string | null>(
     initialConversations[0]?.id ?? null,
   );
-  const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [messages, setMessages] = useState<MessageItem[]>(initialMessages);
+  const skippedInitialFetchRef = useRef(Boolean(initialConversations[0]?.id));
   const [replyText, setReplyText] = useState("");
   const [templateName, setTemplateName] = useState("lab_followup_v1");
   const [busy, setBusy] = useState(false);
@@ -66,6 +69,10 @@ export function InboxClient({
       setMessages([]);
       return;
     }
+    if (skippedInitialFetchRef.current && selectedId === initialConversations[0]?.id) {
+      skippedInitialFetchRef.current = false;
+      return;
+    }
     let cancelled = false;
     fetch(`/api/inbox/conversations/${selectedId}`)
       .then((r) => r.json())
@@ -76,7 +83,7 @@ export function InboxClient({
     return () => {
       cancelled = true;
     };
-  }, [selectedId]);
+  }, [selectedId, initialConversations]);
 
   async function handleTakeOver() {
     if (!selectedId) return;

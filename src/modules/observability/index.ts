@@ -15,18 +15,10 @@
  *   - Mutate operational domain entities or access the `pricing` schema.
  */
 
-import { desc, eq, gte, and } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { withLabTransaction } from "@/db/client";
-import {
-  auditLogs,
-  campaignRecipients,
-  campaigns,
-  conversations,
-  leads,
-  messages,
-  type LeadStatus,
-} from "@/db/schema";
+import { auditLogs, type LeadStatus } from "@/db/schema";
 import { assertPermission, type LabScope } from "@/shared/scope";
 
 export interface LabAnalyticsSnapshot {
@@ -75,129 +67,149 @@ export async function getLabAnalytics(
   const monthLabel = monthStart.toISOString().slice(0, 7);
 
   return withLabTransaction(pool, scope, async (tx) => {
-    const [convRows, leadRows, cmpRows, recRows, monthlyOutbound] =
-      await Promise.all([
-        tx
-          .select({
-            owner: conversations.owner,
-            priceFlagged: conversations.priceFlagged,
-            channel: conversations.channel,
-          })
-          .from(conversations)
-          .where(eq(conversations.labId, scope.labId)),
+    const result = await tx.execute<{
+      total_conv: number;
+      ai_owned: number;
+      human_owned: number;
+      escalated: number;
+      price_flagged: number;
+      lead_partial: number;
+      lead_new: number;
+      lead_followup: number;
+      lead_won: number;
+      lead_lost: number;
+      lead_unsupported: number;
+      total_campaigns: number;
+      total_targeted: number;
+      total_excluded_opt_out: number;
+      sent_or_delivered: number;
+      failed_deliveries: number;
+      monthly_wa_messages: number;
+      monthly_email_messages: number;
+      monthly_wa_campaigns: number;
+      monthly_email_campaigns: number;
+    }>(sql`
+      SELECT
+        COALESCE(conv.total_conv, 0)::int AS total_conv,
+        COALESCE(conv.ai_owned, 0)::int AS ai_owned,
+        COALESCE(conv.human_owned, 0)::int AS human_owned,
+        COALESCE(conv.escalated, 0)::int AS escalated,
+        COALESCE(conv.price_flagged, 0)::int AS price_flagged,
+        COALESCE(ld.lead_partial, 0)::int AS lead_partial,
+        COALESCE(ld.lead_new, 0)::int AS lead_new,
+        COALESCE(ld.lead_followup, 0)::int AS lead_followup,
+        COALESCE(ld.lead_won, 0)::int AS lead_won,
+        COALESCE(ld.lead_lost, 0)::int AS lead_lost,
+        COALESCE(ld.lead_unsupported, 0)::int AS lead_unsupported,
+        COALESCE(cmp.total_campaigns, 0)::int AS total_campaigns,
+        COALESCE(cmp.total_targeted, 0)::int AS total_targeted,
+        COALESCE(cmp.total_excluded_opt_out, 0)::int AS total_excluded_opt_out,
+        COALESCE(rec.sent_or_delivered, 0)::int AS sent_or_delivered,
+        COALESCE(rec.failed_deliveries, 0)::int AS failed_deliveries,
+        COALESCE(msg.monthly_wa_messages, 0)::int AS monthly_wa_messages,
+        COALESCE(msg.monthly_email_messages, 0)::int AS monthly_email_messages,
+        COALESCE(rec.monthly_wa_campaigns, 0)::int AS monthly_wa_campaigns,
+        COALESCE(rec.monthly_email_campaigns, 0)::int AS monthly_email_campaigns
+      FROM (
+        SELECT
+          COUNT(*) AS total_conv,
+          COUNT(*) FILTER (WHERE owner = 'ai') AS ai_owned,
+          COUNT(*) FILTER (WHERE owner = 'human') AS human_owned,
+          COUNT(*) FILTER (WHERE owner = 'escalated') AS escalated,
+          COUNT(*) FILTER (WHERE price_flagged = true) AS price_flagged
+        FROM core.conversations
+        WHERE lab_id = ${scope.labId}
+      ) conv,
+      (
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'Partial') AS lead_partial,
+          COUNT(*) FILTER (WHERE status = 'New') AS lead_new,
+          COUNT(*) FILTER (WHERE status = 'Follow-up') AS lead_followup,
+          COUNT(*) FILTER (WHERE status = 'Won') AS lead_won,
+          COUNT(*) FILTER (WHERE status = 'Lost') AS lead_lost,
+          COUNT(*) FILTER (WHERE status = 'Unsupported') AS lead_unsupported
+        FROM core.leads
+        WHERE lab_id = ${scope.labId}
+      ) ld,
+      (
+        SELECT
+          COUNT(*) AS total_campaigns,
+          COALESCE(SUM(opted_in_count), 0) AS total_targeted,
+          COALESCE(SUM(excluded_opt_out_count), 0) AS total_excluded_opt_out
+        FROM core.campaigns
+        WHERE lab_id = ${scope.labId}
+      ) cmp,
+      (
+        SELECT
+          COUNT(*) FILTER (
+            WHERE r.delivery_status IN ('sent', 'delivered', 'opened', 'clicked', 'replied')
+          ) AS sent_or_delivered,
+          COUNT(*) FILTER (WHERE r.delivery_status = 'failed') AS failed_deliveries,
+          COUNT(*) FILTER (
+            WHERE r.updated_at >= ${monthStart}
+              AND c.channel = 'whatsapp'
+              AND r.delivery_status IN ('sent', 'delivered', 'opened', 'clicked', 'replied')
+          ) AS monthly_wa_campaigns,
+          COUNT(*) FILTER (
+            WHERE r.updated_at >= ${monthStart}
+              AND c.channel = 'email'
+              AND r.delivery_status IN ('sent', 'delivered', 'opened', 'clicked', 'replied')
+          ) AS monthly_email_campaigns
+        FROM core.campaign_recipients r
+        INNER JOIN core.campaigns c ON r.campaign_id = c.id
+        WHERE r.lab_id = ${scope.labId}
+      ) rec,
+      (
+        SELECT
+          COUNT(*) FILTER (WHERE c.channel = 'whatsapp') AS monthly_wa_messages,
+          COUNT(*) FILTER (WHERE c.channel = 'email') AS monthly_email_messages
+        FROM core.messages m
+        INNER JOIN core.conversations c ON m.conversation_id = c.id
+        WHERE m.lab_id = ${scope.labId}
+          AND m.direction = 'outbound'
+          AND m.created_at >= ${monthStart}
+      ) msg
+    `);
 
-        tx
-          .select({ status: leads.status })
-          .from(leads)
-          .where(eq(leads.labId, scope.labId)),
-
-        tx
-          .select({
-            optedInCount: campaigns.optedInCount,
-            excludedOptOutCount: campaigns.excludedOptOutCount,
-            channel: campaigns.channel,
-            createdAt: campaigns.createdAt,
-          })
-          .from(campaigns)
-          .where(eq(campaigns.labId, scope.labId)),
-
-        tx
-          .select({
-            deliveryStatus: campaignRecipients.deliveryStatus,
-            channel: campaigns.channel,
-            updatedAt: campaignRecipients.updatedAt,
-          })
-          .from(campaignRecipients)
-          .innerJoin(campaigns, eq(campaignRecipients.campaignId, campaigns.id))
-          .where(eq(campaignRecipients.labId, scope.labId)),
-
-        tx
-          .select({
-            channel: conversations.channel,
-          })
-          .from(messages)
-          .innerJoin(conversations, eq(messages.conversationId, conversations.id))
-          .where(
-            and(
-              eq(messages.labId, scope.labId),
-              eq(messages.direction, "outbound"),
-              gte(messages.createdAt, monthStart),
-            ),
-          ),
-      ]);
-
-    const totalConv = convRows.length;
-    const aiOwned = convRows.filter((c) => c.owner === "ai").length;
-    const humanOwned = convRows.filter((c) => c.owner === "human").length;
-    const escalated = convRows.filter((c) => c.owner === "escalated").length;
-    const priceFlagged = convRows.filter((c) => c.priceFlagged).length;
+    const row = result.rows[0]!;
+    const totalConv = Number(row.total_conv);
+    const aiOwned = Number(row.ai_owned);
     const aiHandledRatePct =
       totalConv === 0 ? 100 : Math.round((aiOwned / totalConv) * 100);
 
     const leadsByStatus: Record<LeadStatus, number> = {
-      Partial: 0,
-      New: 0,
-      "Follow-up": 0,
-      Won: 0,
-      Lost: 0,
-      Unsupported: 0,
+      Partial: Number(row.lead_partial),
+      New: Number(row.lead_new),
+      "Follow-up": Number(row.lead_followup),
+      Won: Number(row.lead_won),
+      Lost: Number(row.lead_lost),
+      Unsupported: Number(row.lead_unsupported),
     };
-    for (const l of leadRows) {
-      leadsByStatus[l.status]++;
-    }
-
-    const totalTargeted = cmpRows.reduce((acc, c) => acc + c.optedInCount, 0);
-    const totalExcludedOptOut = cmpRows.reduce(
-      (acc, c) => acc + c.excludedOptOutCount,
-      0,
-    );
-    const sentOrDelivered = recRows.filter((r) =>
-      ["sent", "delivered", "opened", "clicked", "replied"].includes(
-        r.deliveryStatus,
-      ),
-    ).length;
-    const failed = recRows.filter((r) => r.deliveryStatus === "failed").length;
-
-    let whatsappMessages = monthlyOutbound.filter(
-      (m) => m.channel === "whatsapp",
-    ).length;
-    let brevoEmails = monthlyOutbound.filter(
-      (m) => m.channel === "email",
-    ).length;
-
-    for (const r of recRows) {
-      if (
-        r.updatedAt >= monthStart &&
-        ["sent", "delivered", "opened", "clicked", "replied"].includes(
-          r.deliveryStatus,
-        )
-      ) {
-        if (r.channel === "whatsapp") whatsappMessages++;
-        if (r.channel === "email") brevoEmails++;
-      }
-    }
 
     return {
       conversations: {
         total: totalConv,
         aiOwned,
-        humanOwned,
-        escalated,
-        priceFlagged,
+        humanOwned: Number(row.human_owned),
+        escalated: Number(row.escalated),
+        priceFlagged: Number(row.price_flagged),
         aiHandledRatePct,
       },
       leadsByStatus,
       campaigns: {
-        totalCampaigns: cmpRows.length,
-        totalTargeted,
-        totalExcludedOptOut,
-        sentOrDelivered,
-        failed,
+        totalCampaigns: Number(row.total_campaigns),
+        totalTargeted: Number(row.total_targeted),
+        totalExcludedOptOut: Number(row.total_excluded_opt_out),
+        sentOrDelivered: Number(row.sent_or_delivered),
+        failed: Number(row.failed_deliveries),
       },
       monthlyUsage: {
         monthLabel,
-        whatsappMessages,
-        brevoEmails,
+        whatsappMessages:
+          Number(row.monthly_wa_messages) + Number(row.monthly_wa_campaigns),
+        brevoEmails:
+          Number(row.monthly_email_messages) +
+          Number(row.monthly_email_campaigns),
       },
     };
   });

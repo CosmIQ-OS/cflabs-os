@@ -322,6 +322,70 @@ export async function getConversationMessages(
   });
 }
 
+export async function listConversationsWithInitialMessages(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  opts?: { channel?: ChannelKind },
+): Promise<{
+  conversations: ConversationRecord[];
+  initialMessages: MessageRecord[];
+}> {
+  return withLabTransaction(pool, scope, async (tx) => {
+    const cond = opts?.channel
+      ? and(
+          eq(conversations.labId, scope.labId),
+          eq(conversations.channel, opts.channel),
+        )
+      : eq(conversations.labId, scope.labId);
+
+    const convRows = await tx
+      .select({
+        id: conversations.id,
+        labId: conversations.labId,
+        contactId: conversations.contactId,
+        customerId: contacts.customerId,
+        contactName: contacts.name,
+        companyName: customers.companyName,
+        channel: conversations.channel,
+        owner: conversations.owner,
+        escalationReason: conversations.escalationReason,
+        priceFlagged: conversations.priceFlagged,
+        lastCustomerMessageAt: conversations.lastCustomerMessageAt,
+        updatedAt: conversations.updatedAt,
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .innerJoin(customers, eq(contacts.customerId, customers.id))
+      .where(cond)
+      .orderBy(desc(conversations.updatedAt));
+
+    const firstId = convRows[0]?.id;
+    const initialMessages = firstId
+      ? await tx
+          .select({
+            id: messages.id,
+            conversationId: messages.conversationId,
+            direction: messages.direction,
+            authorType: messages.authorType,
+            body: messages.body,
+            deliveryStatus: messages.deliveryStatus,
+            metadata: messages.metadata,
+            createdAt: messages.createdAt,
+          })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.labId, scope.labId),
+              eq(messages.conversationId, firstId),
+            ),
+          )
+          .orderBy(asc(messages.createdAt))
+      : [];
+
+    return { conversations: convRows, initialMessages };
+  });
+}
+
 export async function listConversations(
   pool: Pool,
   scope: Pick<LabScope, "labId">,

@@ -35,9 +35,20 @@ export function createDbPool(connectionString: string): Pool {
   return new Pool({
     connectionString,
     max: 10,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: 300_000,
     connectionTimeoutMillis: 15_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
+}
+
+/**
+ * Direct Drizzle handle on the pool for single read-only system queries
+ * (e.g. session lookup, lab lookup) that do not require an explicit
+ * BEGIN/COMMIT transaction or Lab RLS session variable.
+ */
+export function getSystemReadDb(pool: Pool): AppDb {
+  return drizzle(pool, { schema });
 }
 
 export async function withLabTransaction<T>(
