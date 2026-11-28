@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { handleInboundEnquiry } from "@/modules/enquiry";
 import { findLabBySlug } from "@/modules/identity";
 import { getDecryptedLabCredentials } from "@/modules/identity/credentials";
+import { updateMessageDelivery } from "@/modules/inbox";
 import {
   parseBrevoInboundWebhook,
   sendBrevoEmail,
@@ -61,13 +62,38 @@ export async function POST(
             ? email.subject
             : `Re: ${email.subject || `${lab.name} Testing Enquiry`}`;
 
-          await sendBrevoEmail(creds, {
-            toEmail: email.fromEmail,
-            toName: email.fromName,
-            subject: replySubject,
-            textContent: result.outboundMessage.body,
-            inReplyTo: email.externalMessageId,
-          });
+          try {
+            const sent = await sendBrevoEmail(creds, {
+              toEmail: email.fromEmail,
+              toName: email.fromName,
+              subject: replySubject,
+              textContent: result.outboundMessage.body,
+              inReplyTo: email.externalMessageId,
+            });
+            await updateMessageDelivery(
+              pool,
+              { labId: lab.id },
+              result.outboundMessage.id,
+              {
+                deliveryStatus: "sent",
+                externalMessageId: sent.externalMessageId,
+                deliveryError: null,
+              },
+            );
+          } catch (sendErr) {
+            await updateMessageDelivery(
+              pool,
+              { labId: lab.id },
+              result.outboundMessage.id,
+              {
+                deliveryStatus: "failed",
+                deliveryError:
+                  sendErr instanceof Error
+                    ? sendErr.message
+                    : "Brevo email delivery failed",
+              },
+            );
+          }
         }
         processed++;
       } catch (err) {

@@ -31,6 +31,82 @@ export interface ParsedWhatsAppInbound {
   phoneNumberId: string;
 }
 
+export type MetaWhatsAppDeliveryStatus = "sent" | "delivered" | "read" | "failed";
+
+export interface ParsedWhatsAppStatus {
+  externalMessageId: string;
+  status: MetaWhatsAppDeliveryStatus;
+  errorMessage: string | null;
+}
+
+const VALID_WA_STATUSES = new Set<MetaWhatsAppDeliveryStatus>([
+  "sent",
+  "delivered",
+  "read",
+  "failed",
+]);
+
+export function parseMetaWhatsAppStatuses(
+  payload: unknown,
+): ParsedWhatsAppStatus[] {
+  const results: ParsedWhatsAppStatus[] = [];
+  if (!payload || typeof payload !== "object") return results;
+
+  const entries = (payload as { entry?: unknown[] }).entry;
+  if (!Array.isArray(entries)) return results;
+
+  for (const entry of entries) {
+    const changes = (entry as { changes?: unknown[] }).changes;
+    if (!Array.isArray(changes)) continue;
+
+    for (const change of changes) {
+      const value = (change as { value?: Record<string, unknown> }).value;
+      if (!value) continue;
+
+      const statuses = Array.isArray(value.statuses)
+        ? (value.statuses as Array<Record<string, unknown>>)
+        : [];
+
+      for (const s of statuses) {
+        const id = typeof s.id === "string" ? s.id : null;
+        const rawStatus =
+          typeof s.status === "string" ? s.status.toLowerCase() : "";
+        if (
+          !id ||
+          !VALID_WA_STATUSES.has(rawStatus as MetaWhatsAppDeliveryStatus)
+        ) {
+          continue;
+        }
+
+        let errorMessage: string | null = null;
+        if (Array.isArray(s.errors) && s.errors.length > 0) {
+          const first = s.errors[0] as {
+            code?: number | string;
+            title?: string;
+            message?: string;
+            error_data?: { details?: string };
+          };
+          const parts = [
+            first.code !== undefined ? `[${first.code}]` : null,
+            first.title ?? null,
+            first.error_data?.details ?? first.message ?? null,
+          ].filter(Boolean);
+          errorMessage =
+            parts.length > 0 ? parts.join(" ") : "WhatsApp delivery failed";
+        }
+
+        results.push({
+          externalMessageId: id,
+          status: rawStatus as MetaWhatsAppDeliveryStatus,
+          errorMessage,
+        });
+      }
+    }
+  }
+
+  return results;
+}
+
 export function verifyMetaWebhookSignature(
   rawBody: string,
   signatureHeader: string | null,

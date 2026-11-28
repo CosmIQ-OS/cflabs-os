@@ -1,0 +1,7 @@
+source_id,company_name,gstin,contact_name,phone,email,tags,marketing_consent
+imp-cochin-pepper-01,Cochin Malabar Pepper Exports,32AAACC4102F1Z8,Vinod Nair,+919847701122,vinod@cochinmalabarpepper.in,spice_export;eu_client,opted_in
+imp-munnar-tea-02,Munnar Highland Tea & Spices,32AAACM5209G1Z3,Anitha Kurian,+919847702233,anitha@munnarhighland.in,spice_export,opted_in
+imp-kottayam-rubber-food-03,Kottayam Natural Coconut Foods,32AAACK6318H1Z5,Mathew Philip,+919847703344,mathew@kottayamcoconut.in,dairy_domestic,opted_in
+imp-kannur-seafood-04,Kannur Bay Marine Exports,32AAACK7421J1Z1,Salim Ahmed,+919847704455,salim@kannurbaymarine.in,seafood_export,opted_out
+imp-palakkad-dairy-05,Palakkad Green Pastures Dairy,32AAACP8530K1Z9,Meenakshi Iyer,+919847705566,meenakshi@palakkaddairy.in,dairy_domestic,opted_in
+imp-bad-row-06,,32INVALID0000,Missing Company Contact,invalid-phone,not-an-email,spice_export,unknown

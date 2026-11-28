@@ -33,9 +33,13 @@ import {
 import {
   DuplicateEventError,
   NotFoundError,
+  TransportError,
   ValidationError,
 } from "@/shared/errors";
 import { assertPermission, type LabScope } from "@/shared/scope";
+import { getDecryptedLabCredentials } from "@/modules/identity/credentials";
+import { sendBrevoEmail } from "./adapters/brevo-email";
+import { sendMetaWhatsAppMessage } from "./adapters/whatsapp-meta";
 import { assertCanSendFreeformReply, isIdleHandbackDue } from "./domain";
 
 export interface ConversationRecord {
@@ -514,6 +518,37 @@ export async function handBackToAi(
   });
 }
 
+export async function updateMessageDelivery(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  messageId: string,
+  input: {
+    deliveryStatus: "queued" | "sent" | "delivered" | "read" | "failed";
+    externalMessageId?: string | null;
+    deliveryError?: string | null;
+  },
+): Promise<void> {
+  await withLabTransaction(pool, scope, async (tx) => {
+    const patch: {
+      deliveryStatus: "queued" | "sent" | "delivered" | "read" | "failed";
+      externalMessageId?: string | null;
+      deliveryError?: string | null;
+    } = {
+      deliveryStatus: input.deliveryStatus,
+    };
+    if (input.externalMessageId !== undefined) {
+      patch.externalMessageId = input.externalMessageId;
+    }
+    if (input.deliveryError !== undefined) {
+      patch.deliveryError = input.deliveryError;
+    }
+    await tx
+      .update(messages)
+      .set(patch)
+      .where(and(eq(messages.id, messageId), eq(messages.labId, scope.labId)));
+  });
+}
+
 export async function sendStaffReply(
   pool: Pool,
   scope: LabScope,
@@ -545,6 +580,85 @@ export async function sendStaffReply(
       ? await takeOverConversation(pool, scope, conversationId)
       : existing;
 
+  let deliveryStatus: "sent" | "delivered" | "failed" = "delivered";
+  let externalMessageId: string | null = null;
+  let deliveryError: string | null = null;
+
+  if (conv.channel === "whatsapp" || conv.channel === "email") {
+    const contact = await withLabTransaction(pool, scope, async (tx) => {
+      const rows = await tx
+        .select({
+          name: contacts.name,
+          phoneE164: contacts.phoneE164,
+          email: contacts.email,
+        })
+        .from(contacts)
+        .where(
+          and(
+            eq(contacts.id, conv.contactId),
+            eq(contacts.labId, scope.labId),
+          ),
+        )
+        .limit(1);
+      return rows[0] ?? null;
+    });
+
+    if (conv.channel === "whatsapp") {
+      const creds = await getDecryptedLabCredentials(
+        pool,
+        scope,
+        "meta_whatsapp",
+      );
+      if (creds) {
+        if (!contact?.phoneE164) {
+          deliveryStatus = "failed";
+          deliveryError = "Contact has no phone number for WhatsApp delivery";
+        } else {
+          try {
+            const sent = await sendMetaWhatsAppMessage(creds, {
+              toPhoneE164: contact.phoneE164,
+              body,
+              templateName: input.templateName,
+            });
+            externalMessageId = sent.externalMessageId;
+            deliveryStatus = "sent";
+          } catch (err) {
+            deliveryStatus = "failed";
+            deliveryError =
+              err instanceof TransportError || err instanceof Error
+                ? err.message
+                : "WhatsApp delivery failed";
+          }
+        }
+      }
+    } else if (conv.channel === "email") {
+      const creds = await getDecryptedLabCredentials(pool, scope, "brevo");
+      if (creds) {
+        if (!contact?.email) {
+          deliveryStatus = "failed";
+          deliveryError = "Contact has no email address for Brevo delivery";
+        } else {
+          try {
+            const sent = await sendBrevoEmail(creds, {
+              toEmail: contact.email,
+              toName: contact.name,
+              subject: `Re: Testing Enquiry (${conv.companyName})`,
+              textContent: body,
+            });
+            externalMessageId = sent.externalMessageId;
+            deliveryStatus = "sent";
+          } catch (err) {
+            deliveryStatus = "failed";
+            deliveryError =
+              err instanceof TransportError || err instanceof Error
+                ? err.message
+                : "Brevo email delivery failed";
+          }
+        }
+      }
+    }
+  }
+
   const message = await withLabTransaction(pool, scope, async (tx) => {
     const inserted = await tx
       .insert(messages)
@@ -556,7 +670,9 @@ export async function sendStaffReply(
         authorUserId: scope.actorId,
         body,
         templateName: input.templateName ?? null,
-        deliveryStatus: "delivered",
+        externalMessageId,
+        deliveryStatus,
+        deliveryError,
         metadata: {},
       })
       .returning({
@@ -593,24 +709,102 @@ export async function retryFailedMessage(
 ): Promise<MessageRecord> {
   assertPermission(scope, "inbox:act");
 
-  return withLabTransaction(pool, scope, async (tx) => {
+  const context = await withLabTransaction(pool, scope, async (tx) => {
     const found = await tx
-      .select()
+      .select({
+        id: messages.id,
+        conversationId: messages.conversationId,
+        body: messages.body,
+        templateName: messages.templateName,
+        deliveryStatus: messages.deliveryStatus,
+        externalMessageId: messages.externalMessageId,
+        channel: conversations.channel,
+        contactName: contacts.name,
+        phoneE164: contacts.phoneE164,
+        email: contacts.email,
+        companyName: customers.companyName,
+      })
       .from(messages)
+      .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .innerJoin(customers, eq(contacts.customerId, customers.id))
       .where(and(eq(messages.id, messageId), eq(messages.labId, scope.labId)))
       .limit(1);
 
-    const msg = found[0];
-    if (!msg) throw new NotFoundError("Message", messageId);
-    if (msg.deliveryStatus !== "failed") {
+    const row = found[0];
+    if (!row) throw new NotFoundError("Message", messageId);
+    if (row.deliveryStatus !== "failed") {
       throw new ValidationError("Only failed messages can be retried");
     }
+    return row;
+  });
 
+  let nextStatus: "sent" | "delivered" | "failed" = "delivered";
+  let nextExternalId: string | null = context.externalMessageId;
+  let nextError: string | null = null;
+
+  if (context.channel === "whatsapp") {
+    const creds = await getDecryptedLabCredentials(
+      pool,
+      scope,
+      "meta_whatsapp",
+    );
+    if (creds) {
+      if (!context.phoneE164) {
+        nextStatus = "failed";
+        nextError = "Contact has no phone number for WhatsApp delivery";
+      } else {
+        try {
+          const sent = await sendMetaWhatsAppMessage(creds, {
+            toPhoneE164: context.phoneE164,
+            body: context.body,
+            templateName: context.templateName,
+          });
+          nextExternalId = sent.externalMessageId;
+          nextStatus = "sent";
+        } catch (err) {
+          nextStatus = "failed";
+          nextError =
+            err instanceof TransportError || err instanceof Error
+              ? err.message
+              : "WhatsApp retry failed";
+        }
+      }
+    }
+  } else if (context.channel === "email") {
+    const creds = await getDecryptedLabCredentials(pool, scope, "brevo");
+    if (creds) {
+      if (!context.email) {
+        nextStatus = "failed";
+        nextError = "Contact has no email address for Brevo delivery";
+      } else {
+        try {
+          const sent = await sendBrevoEmail(creds, {
+            toEmail: context.email,
+            toName: context.contactName,
+            subject: `Re: Testing Enquiry (${context.companyName})`,
+            textContent: context.body,
+          });
+          nextExternalId = sent.externalMessageId;
+          nextStatus = "sent";
+        } catch (err) {
+          nextStatus = "failed";
+          nextError =
+            err instanceof TransportError || err instanceof Error
+              ? err.message
+              : "Brevo email retry failed";
+        }
+      }
+    }
+  }
+
+  return withLabTransaction(pool, scope, async (tx) => {
     const updated = await tx
       .update(messages)
       .set({
-        deliveryStatus: "delivered",
-        deliveryError: null,
+        deliveryStatus: nextStatus,
+        externalMessageId: nextExternalId,
+        deliveryError: nextError,
       })
       .where(and(eq(messages.id, messageId), eq(messages.labId, scope.labId)))
       .returning({
@@ -631,7 +825,10 @@ export async function retryFailedMessage(
       action: "inbox.message.retried",
       entityType: "message",
       entityId: messageId,
-      metadata: { conversationId: msg.conversationId },
+      metadata: {
+        conversationId: context.conversationId,
+        deliveryStatus: nextStatus,
+      },
     });
 
     return updated[0]!;

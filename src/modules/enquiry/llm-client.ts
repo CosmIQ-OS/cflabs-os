@@ -150,16 +150,23 @@ export function createDeterministicFallbackLlmClient(): LlmClient {
 
       if (!matchedService) {
         matchedService =
+          context.allActiveServices.find((s) =>
+            lower.includes(s.name.toLowerCase()),
+          ) ??
           context.allActiveServices.find((s) => {
             const nameTokens = s.name
               .toLowerCase()
               .split(/\s+/)
-              .filter((t) => t.length >= 4 && t !== "testing");
-            return (
-              lower.includes(s.name.toLowerCase()) ||
-              nameTokens.some((t) => lower.includes(t))
-            );
-          }) ?? null;
+              .filter(
+                (t) =>
+                  t.length >= 4 &&
+                  t !== "testing" &&
+                  t !== "residue" &&
+                  t !== "purity",
+              );
+            return nameTokens.some((t) => lower.includes(t));
+          }) ??
+          null;
       }
 
       // Check if user is clearly requesting testing for an unsupported domain

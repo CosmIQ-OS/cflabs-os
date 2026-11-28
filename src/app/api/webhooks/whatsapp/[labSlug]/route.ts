@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { withLabTransaction } from "@/db/client";
+import { campaignRecipients, messages } from "@/db/schema";
 import { handleInboundEnquiry } from "@/modules/enquiry";
 import { findLabBySlug } from "@/modules/identity";
 import { getDecryptedLabCredentials } from "@/modules/identity/credentials";
+import { updateMessageDelivery } from "@/modules/inbox";
 import {
+  parseMetaWhatsAppStatuses,
   parseMetaWhatsAppWebhook,
   sendMetaWhatsAppMessage,
   verifyMetaWebhookSignature,
@@ -75,6 +80,7 @@ export async function POST(
 
     const payload = JSON.parse(rawBody);
     const inboundItems = parseMetaWhatsAppWebhook(payload);
+    const statusUpdates = parseMetaWhatsAppStatuses(payload);
 
     let processed = 0;
     for (const item of inboundItems) {
@@ -89,10 +95,35 @@ export async function POST(
         });
 
         if (result.aiReplied && result.outboundMessage) {
-          await sendMetaWhatsAppMessage(creds, {
-            toPhoneE164: item.fromPhoneE164,
-            body: result.outboundMessage.body,
-          });
+          try {
+            const sent = await sendMetaWhatsAppMessage(creds, {
+              toPhoneE164: item.fromPhoneE164,
+              body: result.outboundMessage.body,
+            });
+            await updateMessageDelivery(
+              pool,
+              { labId: lab.id },
+              result.outboundMessage.id,
+              {
+                deliveryStatus: "sent",
+                externalMessageId: sent.externalMessageId,
+                deliveryError: null,
+              },
+            );
+          } catch (sendErr) {
+            await updateMessageDelivery(
+              pool,
+              { labId: lab.id },
+              result.outboundMessage.id,
+              {
+                deliveryStatus: "failed",
+                deliveryError:
+                  sendErr instanceof Error
+                    ? sendErr.message
+                    : "WhatsApp delivery failed",
+              },
+            );
+          }
         }
         processed++;
       } catch (err) {
@@ -103,7 +134,51 @@ export async function POST(
       }
     }
 
-    return NextResponse.json({ ok: true, processed });
+    if (statusUpdates.length > 0) {
+      await withLabTransaction(pool, { labId: lab.id }, async (tx) => {
+        for (const st of statusUpdates) {
+          await tx
+            .update(messages)
+            .set({
+              deliveryStatus: st.status,
+              deliveryError:
+                st.status === "failed"
+                  ? (st.errorMessage ?? "WhatsApp delivery failed")
+                  : null,
+            })
+            .where(
+              and(
+                eq(messages.labId, lab.id),
+                eq(messages.externalMessageId, st.externalMessageId),
+              ),
+            );
+
+          const recipientStatus = st.status === "read" ? "opened" : st.status;
+          await tx
+            .update(campaignRecipients)
+            .set({
+              deliveryStatus: recipientStatus,
+              errorMessage:
+                st.status === "failed"
+                  ? (st.errorMessage ?? "WhatsApp delivery failed")
+                  : null,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(campaignRecipients.labId, lab.id),
+                eq(campaignRecipients.externalMessageId, st.externalMessageId),
+              ),
+            );
+        }
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      processed,
+      statusUpdates: statusUpdates.length,
+    });
   } catch (err) {
     return handleRouteError(err);
   }

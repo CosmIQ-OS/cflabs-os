@@ -21,6 +21,7 @@ import {
   verifyBrevoWebhookSecret,
 } from "@/modules/inbox/adapters/brevo-email";
 import {
+  parseMetaWhatsAppStatuses,
   parseMetaWhatsAppWebhook,
   verifyMetaWebhookSignature,
 } from "@/modules/inbox/adapters/whatsapp-meta";
@@ -92,6 +93,57 @@ describe("Task 5: Channel Adapter Pure Parsing & Signature Verification", () => 
 
     expect(verifyBrevoWebhookSecret("my-secret", "my-secret")).toBe(true);
     expect(verifyBrevoWebhookSecret("wrong", "my-secret")).toBe(false);
+  });
+
+  it("parses Meta WhatsApp delivery status webhooks (sent, delivered, read, failed with errors)", () => {
+    const statusPayload = {
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                statuses: [
+                  { id: "wamid.status.1", status: "delivered" },
+                  { id: "wamid.status.2", status: "read" },
+                  {
+                    id: "wamid.status.3",
+                    status: "failed",
+                    errors: [
+                      {
+                        code: 131047,
+                        title: "Re-engagement message",
+                        error_data: {
+                          details: "More than 24 hours have passed",
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const statuses = parseMetaWhatsAppStatuses(statusPayload);
+    expect(statuses).toHaveLength(3);
+    expect(statuses[0]).toEqual({
+      externalMessageId: "wamid.status.1",
+      status: "delivered",
+      errorMessage: null,
+    });
+    expect(statuses[1]).toEqual({
+      externalMessageId: "wamid.status.2",
+      status: "read",
+      errorMessage: null,
+    });
+    expect(statuses[2]).toMatchObject({
+      externalMessageId: "wamid.status.3",
+      status: "failed",
+    });
+    expect(statuses[2]?.errorMessage).toContain("131047");
+    expect(statuses[2]?.errorMessage).toContain("More than 24 hours");
   });
 });
 
