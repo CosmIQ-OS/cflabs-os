@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Enquiry-to-Quotation AI + HITL Workflow Diagram (Customer Message → Quotation)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg-elev: #111a2e;
+    --bg-panel: #0f172a;
+    --border: #1e293b;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+
+    --sys: #0ea5e9;
+    --sys-bg: rgba(14, 165, 233, 0.13);
+    --sys-border: rgba(14, 165, 233, 0.58);
+
+    --ai: #8b5cf6;
+    --ai-bg: rgba(139, 92, 246, 0.15);
+    --ai-border: rgba(139, 92, 246, 0.65);
+
+    --hitl: #f59e0b;
+    --hitl-crit: #ef4444;
+    --hitl-bg: rgba(245, 158, 11, 0.15);
+    --hitl-border: rgba(245, 158, 11, 0.75);
+
+    --accent-ok: #10b981;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --radius: 12px;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  }
+
+  body.light {
+    --bg: #f4f6fa;
+    --bg-elev: #ffffff;
+    --bg-panel: #ffffff;
+    --border: #dde3ee;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #64748b;
+
+    --sys: #0284c7;
+    --sys-bg: rgba(2, 132, 199, 0.08);
+    --sys-border: rgba(2, 132, 199, 0.55);
+
+    --ai: #7c3aed;
+    --ai-bg: rgba(124, 58, 237, 0.09);
+    --ai-border: rgba(124, 58, 237, 0.62);
+
+    --hitl: #d97706;
+    --hitl-crit: #dc2626;
+    --hitl-bg: rgba(217, 119, 6, 0.11);
+    --hitl-border: rgba(217, 119, 6, 0.72);
+
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: var(--font); background: var(--bg); color: var(--text); }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 11px 18px; background: var(--bg-elev); border-bottom: 1px solid var(--border);
+    z-index: 30; position: relative;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 240px; }
+  .brand > div:last-child { min-width: 0; overflow: hidden; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--sys), var(--ai));
+    display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+  }
+  .brand h1 { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand p { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .legend-pills { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; background: transparent; color: var(--text-muted);
+    border: 1px solid var(--border-strong); cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .pill:hover { border-color: var(--text-muted); color: var(--text); }
+  .pill.active { color: var(--text); background: rgba(148,163,184,0.12); border-color: var(--text); }
+  .pill.active[data-filter="system"] { background: var(--sys-bg); border-color: var(--sys); color: var(--sys); }
+  .pill.active[data-filter="ai"] { background: var(--ai-bg); border-color: var(--ai); color: var(--ai); }
+  .pill.active[data-filter="hitl"] { background: var(--hitl-bg); border-color: var(--hitl); color: var(--hitl); }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.sys { background: var(--sys); box-shadow: 0 0 8px var(--sys); }
+  .dot.ai { background: var(--ai); box-shadow: 0 0 8px var(--ai); }
+  .dot.hitl { background: var(--hitl); box-shadow: 0 0 8px var(--hitl); }
+
+  .controls-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .search-box { position: relative; }
+  .search-box input {
+    width: 205px; padding: 6px 10px 6px 28px; border-radius: 8px;
+    border: 1px solid var(--border-strong); background: var(--bg); color: var(--text);
+    font-size: 12px; outline: none;
+  }
+  .search-box input:focus { border-color: var(--sys); }
+  .search-box svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--text-dim); pointer-events: none; }
+  .btn {
+    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+    background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { border-color: var(--sys); color: var(--sys); }
+
+  .subbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 18px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+    overflow-x: auto; z-index: 25; position: relative;
+  }
+  .subbar-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .subbar-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); margin-right: 4px; }
+  .scenario-btn, .stage-btn {
+    padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text-muted);
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .scenario-btn:hover, .stage-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .scenario-btn.active {
+    background: linear-gradient(135deg, rgba(14,165,233,0.18), rgba(139,92,246,0.22));
+    border-color: var(--ai); color: var(--text);
+  }
+
+  .workspace {
+    position: relative; width: 100%; height: calc(100vh - 101px); overflow: hidden;
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 24px 24px; cursor: grab;
+  }
+  .workspace.dragging { cursor: grabbing; }
+  .canvas-viewport { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+
+  .stage-band {
+    position: absolute; top: 18px; height: 730px; border-radius: 14px;
+    border: 1px dashed var(--border-strong); background: rgba(15, 23, 42, 0.28); pointer-events: none;
+  }
+  body.light .stage-band { background: rgba(255, 255, 255, 0.58); }
+  .stage-header { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .stage-code { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--sys); letter-spacing: 0.05em; }
+  .stage-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .stage-when { font-size: 10.5px; color: var(--text-dim); }
+
+  svg#edges-layer { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+  .edge-path { fill: none; stroke-width: 2.2; transition: opacity 0.2s, stroke-width 0.2s; }
+  .edge-path.flow { stroke: #64748b; }
+  .edge-path.ai-loop { stroke: var(--ai); stroke-dasharray: 6 4; }
+  .edge-path.hitl-gate { stroke: var(--hitl); stroke-dasharray: 5 3; }
+  .edge-path.timer-loop { stroke: #10b981; stroke-dasharray: 7 4; }
+  .edge-path.dimmed { opacity: 0.12; }
+  .edge-path.highlighted { stroke-width: 3.4; opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+
+  .edge-label-bg { fill: var(--bg-elev); stroke: var(--border-strong); stroke-width: 1; rx: 4; }
+  .edge-label-txt { font-family: var(--font); font-size: 9.5px; font-weight: 600; fill: var(--text-muted); }
+
+  .node {
+    position: absolute; width: 244px; border-radius: var(--radius); padding: 12px 13px;
+    background: var(--bg-elev); border: 1.5px solid var(--border-strong); box-shadow: var(--shadow);
+    cursor: pointer; transition: transform 0.16s ease, opacity 0.2s ease, border-color 0.16s ease; user-select: none;
+  }
+  .node:hover { transform: translateY(-2px); z-index: 10; }
+  .node.system { border-color: var(--sys-border); background: linear-gradient(180deg, var(--sys-bg), var(--bg-elev) 44%); }
+  .node.ai { border-color: var(--ai-border); background: linear-gradient(180deg, var(--ai-bg), var(--bg-elev) 44%); }
+  .node.hitl { border-color: var(--hitl-border); background: linear-gradient(180deg, var(--hitl-bg), var(--bg-elev) 44%); }
+  .node.dimmed { opacity: 0.2; filter: grayscale(0.5); }
+  .node.selected { outline: 2.5px solid var(--text); outline-offset: 2px; transform: translateY(-3px) scale(1.02); z-index: 15; }
+  .node.search-match { box-shadow: 0 0 0 3px #10b981, var(--shadow); }
+
+  .node-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+  .badge {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; padding: 2px 7px;
+    border-radius: 5px; letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .badge.system { background: var(--sys-bg); color: var(--sys); border: 1px solid var(--sys-border); }
+  .badge.ai { background: var(--ai-bg); color: var(--ai); border: 1px solid var(--ai-border); }
+  .badge.hitl { background: var(--hitl-bg); color: var(--hitl); border: 1px solid var(--hitl-border); }
+
+  .node-code { font-family: var(--mono); font-size: 10px; color: var(--text-dim); font-weight: 700; }
+  .node-title { font-size: 12.8px; font-weight: 700; line-height: 1.28; margin-bottom: 5px; color: var(--text); }
+  .node-sub { font-size: 11.2px; line-height: 1.38; color: var(--text-muted); margin-bottom: 8px; }
+  .node-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding-top: 6px; border-top: 1px solid var(--border); font-size: 10px; color: var(--text-dim); font-family: var(--mono);
+  }
+  .sla-tag { color: var(--accent-ok); font-weight: 600; }
+  .node.hitl .sla-tag { color: var(--hitl); }
+
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 60; max-width: 315px;
+    padding: 10px 12px; border-radius: 10px; background: var(--bg-elev);
+    border: 1px solid var(--border-strong); box-shadow: var(--shadow); font-size: 11.5px; display: none;
+  }
+  .tooltip.visible { display: block; }
+  .tooltip-title { font-weight: 700; margin-bottom: 4px; font-size: 12.5px; }
+  .tooltip-row { margin-top: 4px; color: var(--text-muted); line-height: 1.35; }
+  .tooltip-row strong { color: var(--text); }
+  .tooltip-hint { margin-top: 6px; font-size: 10.5px; color: var(--sys); font-weight: 600; }
+
+  .drawer {
+    position: fixed; top: 101px; right: 0; width: 440px; max-width: 92vw;
+    height: calc(100vh - 101px); background: var(--bg-elev); border-left: 1px solid var(--border-strong);
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.45); transform: translateX(102%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); z-index: 50; display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head { padding: 16px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .drawer-close {
+    background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+    width: 28px; height: 28px; border-radius: 7px; cursor: pointer; font-size: 16px; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .drawer-close:hover { border-color: var(--hitl-crit); color: var(--hitl-crit); }
+  .drawer-body { padding: 16px 18px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .d-section { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 13px; }
+  .d-section h4 { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); margin-bottom: 7px; }
+  .d-section p, .d-section li { font-size: 12.3px; line-height: 1.5; color: var(--text-muted); }
+  .d-section ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .d-kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; font-size: 12px; line-height: 1.45; }
+  .d-k { color: var(--text-dim); font-weight: 600; }
+  .d-v { color: var(--text); }
+  .code-chip {
+    display: inline-block; font-family: var(--mono); font-size: 11px; padding: 2px 6px;
+    border-radius: 5px; background: var(--bg-elev); border: 1px solid var(--border-strong); color: var(--sys); margin: 2px 3px 2px 0;
+  }
+  .evidence-box {
+    border-left: 3px solid var(--accent-ok); background: rgba(16, 185, 129, 0.08);
+    padding: 10px 12px; border-radius: 0 8px 8px 0; font-size: 12px; line-height: 1.45; color: var(--text);
+  }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .nav-chip {
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+    border: 1px solid var(--border-strong); background: var(--bg-elev); color: var(--text); cursor: pointer;
+  }
+  .nav-chip:hover { border-color: var(--sys); color: var(--sys); }
+
+  .hud-bottom {
+    position: fixed; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 8px;
+    background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 10px;
+    padding: 6px 10px; box-shadow: var(--shadow); z-index: 35; font-size: 11.5px; color: var(--text-muted);
+  }
+  .hud-bottom button {
+    background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+    border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .hud-bottom button:hover { border-color: var(--sys); color: var(--sys); }
+  .hud-sep { width: 1px; height: 18px; background: var(--border-strong); }
+
+  .scenario-banner {
+    position: fixed; left: 16px; top: 110px; background: var(--bg-elev); border: 1px solid var(--ai);
+    border-radius: 10px; padding: 8px 13px; box-shadow: var(--shadow); z-index: 35;
+    font-size: 11.5px; color: var(--text); display: none; align-items: center; gap: 10px; max-width: 720px;
+  }
+  .scenario-banner.visible { display: flex; }
+
+  /* Mobile List View & Backdrop */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.58);
+    backdrop-filter: blur(2px); z-index: 45; display: none;
+  }
+  .drawer-backdrop.open { display: block; }
+  .drawer-handle {
+    display: none; width: 42px; height: 4px; border-radius: 999px;
+    background: var(--border-strong); margin: 8px auto 2px; flex-shrink: 0;
+  }
+
+  .list-view {
+    display: none;
+    height: calc(100vh - 101px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 14px 48px;
+  }
+  body.mode-list .workspace,
+  body.mode-list .hud-bottom { display: none !important; }
+  body.mode-list .list-view { display: block; }
+
+  .list-stage {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .list-stage-head {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(14, 165, 233, 0.05);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .list-stage-cards {
+    padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+  }
+  .m-card {
+    border-radius: 11px; padding: 12px 13px;
+    background: var(--bg); border: 1.5px solid var(--border-strong);
+    cursor: pointer; transition: transform 0.14s ease, opacity 0.18s ease;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .m-card:active { transform: scale(0.99); }
+  .m-card.system { border-color: var(--sys-border); background: linear-gradient(180deg, var(--sys-bg), var(--bg) 42%); }
+  .m-card.ai { border-color: var(--ai-border); background: linear-gradient(180deg, var(--ai-bg), var(--bg) 42%); }
+  .m-card.hitl { border-color: var(--hitl-border); background: linear-gradient(180deg, var(--hitl-bg), var(--bg) 42%); }
+  .m-card.dimmed { opacity: 0.25; }
+  .m-card.selected { outline: 2px solid var(--text); outline-offset: 1px; }
+  .m-card.search-match { box-shadow: 0 0 0 2.5px #10b981; }
+  .m-flows {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; padding-top: 6px;
+    border-top: 1px dashed var(--border);
+  }
+  .m-flow-chip {
+    font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 5px;
+    background: var(--bg-elev); border: 1px solid var(--border); color: var(--text-muted);
+  }
+  .m-flow-chip.hitl-gate { border-color: var(--hitl-border); color: var(--hitl); }
+  .m-flow-chip.ai-loop { border-color: var(--ai-border); color: var(--ai); }
+  .m-flow-chip.timer-loop { border-color: rgba(16,185,129,0.55); color: var(--accent-ok); }
+
+  /* Mobile & Tablet Responsive Breakpoint */
+  @media (max-width: 900px) {
+    html, body { overflow: hidden; }
+    .topbar {
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      gap: 8px;
+    }
+    .brand { flex: 1 1 100%; }
+    .brand h1 { font-size: 14px; }
+    .brand p { font-size: 10.5px; }
+    .legend-pills {
+      order: 3; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px; scrollbar-width: none;
+    }
+    .legend-pills::-webkit-scrollbar { display: none; }
+    .pill { padding: 6px 10px; font-size: 11.5px; min-height: 34px; }
+    .controls-right {
+      order: 2; width: 100%; justify-content: space-between;
+    }
+    .search-box { flex: 1 1 auto; }
+    .search-box input { width: 100%; min-height: 36px; font-size: 13px; }
+    .btn { min-height: 36px; padding: 6px 10px; font-size: 11.5px; }
+
+    .subbar {
+      padding: 7px 12px;
+      gap: 8px;
+      scrollbar-width: none;
+    }
+    .subbar::-webkit-scrollbar { display: none; }
+    .scenario-btn, .stage-btn { min-height: 32px; padding: 5px 10px; font-size: 11.5px; }
+
+    .workspace {
+      height: calc(100dvh - 188px);
+      touch-action: none;
+    }
+    .list-view {
+      height: calc(100dvh - 188px);
+      padding: 10px 10px 64px;
+    }
+    .list-stage-cards { grid-template-columns: 1fr; }
+
+    .scenario-banner {
+      position: static;
+      max-width: 100%;
+      margin: 0 10px 8px;
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 11.5px;
+    }
+    .scenario-banner.visible { display: flex; }
+
+    .hud-bottom {
+      left: 50%; transform: translateX(-50%); bottom: 10px;
+      padding: 5px 8px; gap: 6px;
+    }
+    .hud-bottom .hud-sep,
+    .hud-bottom .hud-hint { display: none; }
+    .hud-bottom button { min-height: 34px; min-width: 34px; }
+
+    /* Bottom Sheet Drawer on Mobile */
+    .drawer {
+      top: auto; left: 0; right: 0; bottom: 0;
+      width: 100%; max-width: 100%;
+      height: 82dvh;
+      border-left: none;
+      border-top: 1px solid var(--border-strong);
+      border-radius: 18px 18px 0 0;
+      transform: translateY(105%);
+    }
+    .drawer.open { transform: translateY(0); }
+    .drawer-handle { display: block; }
+    .drawer-head { padding: 10px 16px 12px; }
+    .drawer-body { padding: 12px 16px 28px; }
+    .tooltip { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">EQ</div>
+    <div>
+      <h1>Enquiry-to-Quotation AI + HITL Workflow</h1>
+      <p>Customer WhatsApp/Email Message → Verification → FSSAI/Category Map → Tiered Quote → Dispatch &amp; 3-Day Follow-Up</p>
+    </div>
+  </div>
+
+  <div class="legend-pills" id="filterBar">
+    <button class="pill active" data-filter="all">All (<span id="cnt-all">0</span>)</button>
+    <button class="pill" data-filter="system"><span class="dot sys"></span>Automated System (<span id="cnt-sys">0</span>)</button>
+    <button class="pill" data-filter="ai"><span class="dot ai"></span>AI Processing (<span id="cnt-ai">0</span>)</button>
+    <button class="pill" data-filter="hitl"><span class="dot hitl"></span>Human Approval (<span id="cnt-hitl">0</span>)</button>
+  </div>
+
+  <div class="controls-right">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="searchInput" placeholder="Search FSSAI, GST, 3-day, H2..." />
+    </div>
+    <button class="btn" id="viewModeBtn" title="Switch between Graph Canvas and Vertical List">☰ List</button>
+    <button class="btn" id="themeBtn">☀ Light</button>
+  </div>
+</header>
+
+<div class="subbar">
+  <div class="subbar-group" id="scenarioBar">
+    <span class="subbar-label">Trace Scenario:</span>
+    <button class="scenario-btn active" data-scenario="none">Full Enquiry Flow</button>
+    <button class="scenario-btn" data-scenario="existing_std">1. Existing Client + Standard FSSAI</button>
+    <button class="scenario-btn" data-scenario="needs_advice">2. Unsure Client → Standard / Suggestion / Basic</button>
+    <button class="scenario-btn" data-scenario="new_unmapped">3. New Client + New Item (H1 → H2 Ask Elements → H3)</button>
+    <button class="scenario-btn" data-scenario="followup_rev">4. 3-Day Follow-Up → Quote Revision (v2) → Accepted</button>
+  </div>
+  <div class="subbar-group" id="stageJumpBar">
+    <span class="subbar-label">Jump:</span>
+  </div>
+</div>
+
+<div class="scenario-banner" id="scenarioBanner">
+  <span id="scenarioText"></span>
+  <button class="btn" id="clearScenario" style="padding:4px 8px;">Reset</button>
+</div>
+
+<main class="workspace" id="workspace">
+  <div class="canvas-viewport" id="viewport">
+    <div id="stages-layer"></div>
+    <svg id="edges-layer" width="2340" height="800"></svg>
+    <div id="nodes-layer"></div>
+  </div>
+</main>
+
+<section class="list-view" id="listView" aria-label="Mobile Vertical Stage View"></section>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+<aside class="drawer" id="drawer" aria-label="Node Detail Inspector">
+  <div class="drawer-handle"></div>
+  <div class="drawer-head">
+    <div>
+      <div id="d-badges" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;"></div>
+      <h2 id="d-title" style="font-size:16px;font-weight:700;line-height:1.25;"></h2>
+    </div>
+    <button class="drawer-close" id="drawerClose" aria-label="Close details">&times;</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="hud-bottom">
+  <button id="zoomOut" aria-label="Zoom out">−</button>
+  <span id="zoomPct" style="min-width:42px;text-align:center;font-family:var(--mono);font-weight:700;">80%</span>
+  <button id="zoomIn" aria-label="Zoom in">+</button>
+  <button id="zoomFit">Fit View</button>
+  <div class="hud-sep"></div>
+  <span class="hud-hint">Drag to pan • Scroll to zoom • Hover to trace links • Click any node for full spec</span>
+</div>
+
+<script>
+(function () {
+  const STAGES = [
+    { id: "S1", code: "STAGE 1", title: "Customer Message Ingest", when: "T+0s • WhatsApp / Email", x: 24, w: 292 },
+    { id: "S2", code: "STAGE 2", title: "Customer Verification", when: "Existing vs New (H1)", x: 342, w: 292 },
+    { id: "S3", code: "STAGE 3", title: "Category & FSSAI Map", when: "Business → Product → Std", x: 660, w: 292 },
+    { id: "S4", code: "STAGE 4", title: "Service & Tier Selection", when: "Known / 3 Tiers / New Item", x: 978, w: 300 },
+    { id: "S5", code: "STAGE 5", title: "Pricing, GST & Approval", when: "Pricing Firewall + H3", x: 1304, w: 300 },
+    { id: "S6", code: "STAGE 6", title: "Store & Send Quotation", when: "Immutable PDF → WA/Email", x: 1630, w: 296 },
+    { id: "S7", code: "STAGE 7", title: "3-Day Follow-Up & Close", when: "T+72h Nudge / v2 / H4", x: 1952, w: 300 }
+  ];
+
+  const NODES = [
+    // STAGE 1: Customer Message Ingest
+    {
+      id: "N01", stage: "S1", type: "system", code: "SYS-01",
+      title: "Omnichannel Message Gateway",
+      sub: "Receives customer WhatsApp messages, voice notes, label photos & emails into unified Chat + Database Dashboard.",
+      x: 48, y: 120, sla: "< 2s", actor: "Customer / Gateway",
+      where: "WhatsApp Cloud API + Email (Brevo/SMTP) + Unified Dashboard",
+      when: "Triggered immediately when a customer sends an enquiry message or attachment.",
+      inputs: ["WhatsApp text / voice note / photo", "Inbound Email + PDF/image", "Sender phone number or email address"],
+      outputs: ["conversation_id & persisted message", "inquiry.received Kafka event", "Real-time Dashboard chat stream"],
+      tech: ["WhatsApp Business Cloud API", "Brevo / SMTP Inbound Webhook", "Redis Session Lock", "PostgreSQL"],
+      evidence: "Handwritten Note 2 ('Chat + Database Dashboard', 'Email / WhatsApp') & Note 3 ('Start → Name, Phone, Email')."
+    },
+    {
+      id: "N02", stage: "S1", type: "ai", code: "AI-01",
+      title: "Conversational Intake & OCR AI",
+      sub: "Collects Name, Phone, Email, Business Type & Product (EN/ML/HI); OCRs attached product labels or old test lists.",
+      x: 48, y: 365, sla: "τ ≥ 0.90", actor: "Intake AI + Vision AI",
+      where: "AI State Machine (LangGraph) behind Pricing Firewall",
+      when: "Runs on every inbound turn until core intake slots are filled.",
+      inputs: ["Chat text / ASR voice transcript", "Attached label or test-list photo", "Conversation history"],
+      outputs: ["Structured Contact + Enquiry JSON", "Extracted product & requested items", "Field confidence score c ∈ [0,1]"],
+      aiSpec: {
+        model: "Gemini 2.5 Flash/Pro (tool-calling) + Chirp/Whisper ASR + Multimodal Vision OCR",
+        thresholds: "Auto-proceed ≥ 0.90 | Dashboard review 0.70–0.89 | Human takeover < 0.70",
+        guardrail: "Pricing Firewall: Zero access to fee tables, margins, or discounts. Cannot quote prices in chat text."
+      },
+      evidence: "Note 3 ('Start → Name, Phone, Email / Service / Prod') & Note 2 ('Chat + Database')."
+    },
+
+    // STAGE 2: Customer Verification
+    {
+      id: "N03", stage: "S2", type: "system", code: "SYS-02",
+      title: "Customer Master Verification",
+      sub: "Auto-matches Phone, Email or GSTIN against Customer DB; loads Existing Customer Code, GST state & quote history.",
+      x: 366, y: 120, sla: "< 1s", actor: "Verification Engine",
+      where: "Customer Master DB + GSTN Lookup API",
+      when: "Immediately once Name/Phone/Email is extracted.",
+      inputs: ["Phone, Email, Company Name / GSTIN"],
+      outputs: ["Existing customer_id + GST State Code (Intra vs Inter-state)", "Past quotations list ('How handled previously')", "OR New Customer flag → H1"],
+      tech: ["PostgreSQL exact + fuzzy lookup", "GSTN Verification API", "QLIMS Customer Code mapping"],
+      evidence: "Note 2 ('Customer Verification → Existing vs New') & QLIMS Quotation Details ('Customer', 'Customer Code', 'New Customer')."
+    },
+    {
+      id: "N04", stage: "S2", type: "hitl", code: "GATE H1",
+      title: "New Customer Onboarding & Guidance",
+      sub: "Human verifies new prospect details (Name, Contact Person, Address, GSTIN), creates Customer record & guides onboarding.",
+      x: 366, y: 385, sla: "SLA 15m", actor: "Front-Desk / CRM Staff",
+      where: "Operator Dashboard — HITL Queue (H1)",
+      when: "Triggered whenever customer is New (unmatched) or GSTIN/credit terms need confirmation.",
+      inputs: ["AI-captured prospect card", "GSTN API response", "Live WhatsApp/Email chat thread"],
+      outputs: ["Verified new Customer Code in DB", "Confirmed state tax rule (CGST+SGST vs IGST)", "Customer Guidance reply"],
+      hitlSpec: {
+        role: "Front-Desk / CRM Coordinator (Escalates to Branch Lead at 30m)",
+        compliance: "ISO/IEC 17025 §7.1 Contract Review & GST Master Data Hygiene",
+        action: "Prevents duplicate/dirty customer records and sets clean GST state routing before quotation."
+      },
+      evidence: "Handwritten Note 2 ('New → want add manually → (H) Guidance')."
+    },
+
+    // STAGE 3: Category & Regulatory Map
+    {
+      id: "N05", stage: "S3", type: "ai", code: "AI-02",
+      title: "Business Type & Product Mapper",
+      sub: "Maps Business Type (Bakery, Medical, Water, Ayurvedic...) to canonical Product Master (e.g. BAKERY & CONFECTIONARY [013, GM]).",
+      x: 684, y: 120, sla: "τ ≥ 0.92", actor: "Taxonomy AI",
+      where: "Canonical Product MDM + Vector Classifier",
+      when: "Immediately after Customer Verification.",
+      inputs: ["Business Type & raw product description", "Canonical Product Master (ALCOHOLIC BEVERAGES, AYURVEDIC, BAKERY, WATER...)"],
+      outputs: ["Canonical product_id + Unit (GM/ML/LTR)", "Mapping confidence score"],
+      aiSpec: {
+        model: "Hybrid pgvector cosine search + BM25 over canonical Product Master",
+        thresholds: "Auto-map ≥ 0.92 | Ask 1 clarifying Q 0.75–0.91 | Route to H2 < 0.75",
+        guardrail: "Strictly outputs active product_id from DB; catches legacy duplicates/typos automatically."
+      },
+      evidence: "Note 1 ('Business Type → Medical / Bakery → Product') & QLIMS Products Dropdown (013 GM, 021 ML, CNW LTR)."
+    },
+    {
+      id: "N06", stage: "S3", type: "ai", code: "AI-03a",
+      title: "FSSAI vs Non-FSSAI Regulatory Router",
+      sub: "Determines FSSAI (Standard) vs Non-FSSAI (BIS / KSPCB / Export / Custom) and checks Previously Defined vs No Defined Service.",
+      x: 684, y: 385, sla: "τ ≥ 0.92", actor: "Regulatory AI",
+      where: "Regulatory Decision Matrix Engine",
+      when: "Immediately after canonical Product mapping.",
+      inputs: ["Canonical product_id", "Customer stated purpose/reason", "FSSAI / BIS / KSPCB service matrix"],
+      outputs: ["regulatory_track (FSSAI_STD / NON_FSSAI)", "service_defined_flag (Previously Defined vs No Defined Service)"],
+      aiSpec: {
+        model: "Rule-grounded classifier over FSSAI/BIS/KSPCB taxonomy + LLM reasoning",
+        thresholds: "Auto-route ≥ 0.92 | Ambiguous standard or No Defined Service → H2",
+        guardrail: "Never invents regulatory compliance claims; cites exact FSSAI/BIS category ID."
+      },
+      evidence: "Note 1 ('Product → FSSAI (Standard)? vs Non-FSSAI → Previously defined service vs No defined service')."
+    },
+
+    // STAGE 4: Service & Tier Selection
+    {
+      id: "N07", stage: "S4", type: "ai", code: "AI-03b",
+      title: "Historical RAG & 3-Tier Recommender",
+      sub: "If client needs advice, asks 'What is reason?', searches 'How Handled Previously' & proposes [Standard], [Suggestion], [Basic].",
+      x: 1006, y: 100, sla: "τ ≥ 0.92", actor: "RAG Scoping AI",
+      where: "PostgreSQL pgvector + Historical Quotation Memory",
+      when: "When Service is Previously Defined — either matching exact request or recommending 3 tiers.",
+      inputs: ["product_id + regulatory_track + testing reason", "Historical approved quotes ('How handled previously')", "Canonical Parameter Catalog"],
+      outputs: ["3 structured options: [Standard], [Suggestion], [Basic] (parameter names, Min Wt, Min Days — NO raw price math)", "Provenance citation to past quotes"],
+      aiSpec: {
+        model: "pgvector HNSW + BM25 Hybrid Retrieval + Cross-Encoder Reranker",
+        thresholds: "Auto-suggest ≥ 0.92 | Missing analytes / New Item → trigger Ask Elements + H2",
+        guardrail: "Pricing Firewall: presents scope/test bundles only; every parameter_id validated against canonical DB."
+      },
+      evidence: "Note 2 ('How handle previously') & Note 3 ('Ask/Suggestion [Custom] → what is reason? → [Standard] [Suggestion] [Basic]')."
+    },
+    {
+      id: "N08", stage: "S4", type: "system", code: "SYS-03",
+      title: "Client Package / Parameter Confirmation",
+      sub: "Captures customer's selected tier or exact parameter list plus Delivery Mode, Sampling By (Client vs Lab) & Location.",
+      x: 1006, y: 315, sla: "Interactive", actor: "Customer / Chat UI",
+      where: "WhatsApp Interactive List / Email Reply Handler",
+      when: "Triggered when customer selects [Standard]/[Suggestion]/[Basic] or confirms known service.",
+      inputs: ["Customer tier click / reply", "Sampling By (Client Drop-off vs Lab Field Sampler)", "Sample count & location"],
+      outputs: ["Locked scope_request JSON (parameter_id[])", "Sampling logistics flags"],
+      tech: ["WhatsApp Interactive Buttons/Lists", "Email reply parser", "Idempotent state transition"],
+      evidence: "Note 3 ('Service → Yes → Quote' or 'Suggestion → Quote') & QLIMS Quotation Details ('Delivery Mode', 'Sampling By', 'Location')."
+    },
+    {
+      id: "N09", stage: "S4", type: "hitl", code: "GATE H2",
+      title: "New Items / Unmapped Scope & Fix Gate",
+      sub: "Handles 'No Defined Service' & 'New Items': runs 'ask elements' via WA/Email, confirms lab capability, fixes Fee/Min Wt/Min Days.",
+      x: 1006, y: 525, sla: "SLA 2h", actor: "Technical Coordinator",
+      where: "Operator Dashboard — HITL Queue (H2)",
+      when: "Triggered on No Defined Service, New Items, AI confidence < 0.92, or custom test method.",
+      inputs: ["Client 'ask elements' chat replies", "AI nearest catalog parameters", "Lab capability & NABL scope table"],
+      outputs: ["Fixed parameter list + approved Std Fee, Min Wt, Min Days", "Optional promotion to canonical Master Catalog"],
+      hitlSpec: {
+        role: "Technical Coordinator / Lab Manager (Escalates to Technical Manager at 4h)",
+        compliance: "ISO/IEC 17025 §7.1.1 Technical Capability Review before Quotation",
+        action: "Prevents unfulfillable quotes and eliminates duplicate catalog entries (like QLIMS duplicate Acid Insoluble Ash)."
+      },
+      evidence: "Note 2 ('Quotation → New items → ask elements → fix → (H)') & '(H)' gate over Product/Category/Service."
+    },
+
+    // STAGE 5: Pricing, GST & Approval
+    {
+      id: "N10", stage: "S5", type: "system", code: "SYS-04",
+      title: "Deterministic Fee, Min Wt & TAT Engine",
+      sub: "Computes exact parameter Fees (e.g. Acid Insoluble Ash Rs. 440), sums required Min Wt (100 GM) & max Min Days (3d). Zero LLM math.",
+      x: 1332, y: 100, sla: "< 200ms", actor: "Pricing Engine",
+      where: "Internal Pricing Microservice (Behind Pricing Firewall)",
+      when: "Immediately once parameter_id[] scope is confirmed (from N08 or H2).",
+      inputs: ["Canonical parameter_id[]", "Customer pricing tier / rate card", "Package bundle pricing rules"],
+      outputs: ["Line-item Fee subtotal", "Total required Sample Min Wt & Unit", "Committed turnaround Min Days"],
+      tech: ["PostgreSQL canonical price master", "100% deterministic decimal arithmetic", "Zero LLM involvement"],
+      evidence: "QLIMS Products Tab ('ACID INSOLUBLE ASH: %, Fee 440.00, Min Days 3, Min Wt 100 GM, Std Fee 440.00')."
+    },
+    {
+      id: "N11", stage: "S5", type: "system", code: "SYS-05",
+      title: "Bill Sundries & Effective-Dated GST Engine",
+      sub: "Applies Discount, Other Charges, Sampling & Travelling Expense, auto SGST 9%+CGST 9% or IGST 18% & Round Off (KFC 1% disabled).",
+      x: 1332, y: 315, sla: "< 200ms", actor: "Tax & Sundries Engine",
+      where: "Deterministic Tax Rules Service",
+      when: "Immediately after line-item subtotal computation.",
+      inputs: ["Subtotal", "Branch GST state vs Customer GST state", "Sampling By = Lab distance/travel rate", "Effective-dated tax_rules"],
+      outputs: ["Itemized Bill Sundries JSON", "Exact Grand Total + Round Off", "Approval trigger check (Auto vs H3)"],
+      tech: ["Effective-dated tax_rules table (abolished KFC @1% retired)", "GSTIN state-code auto-router"],
+      evidence: "QLIMS Bill Sundries Tab ('Discount', 'Other Charges', 'Sampling and travelling expense', 'SGST @9%', 'CGST @9%', 'IGST @18%', 'Round Off')."
+    },
+    {
+      id: "N12", stage: "S5", type: "hitl", code: "GATE H3",
+      title: "Commercial Quote Sign-Off Gate",
+      sub: "1-click human review & approval for discounts > 0%, manual Sampling/Travel expense, high-value quotes, or H2 custom items.",
+      x: 1332, y: 525, sla: "SLA 30m", actor: "Sales / Branch Coord.",
+      where: "Operator Dashboard — Quote Approval Queue (H3)",
+      when: "Triggered on commercial exceptions, custom sundries, or if branch enforces 100% pre-send review.",
+      inputs: ["Draft Quotation PDF preview", "GST & Sundries breakdown", "Original chat transcript"],
+      outputs: ["Approved Quote sign-off (approved_by_user_id)", "OR Send-Back to edit discount/parameters"],
+      hitlSpec: {
+        role: "Sales Coordinator / Branch Head",
+        compliance: "Commercial Margin Governance & ISO 17025 §7.1 Tender Review",
+        action: "Guarantees zero unauthorized pricing or accidental discounts leave the lab."
+      },
+      evidence: "Enforces human control over QLIMS 'Discount', 'Other Charges' & 'Sampling and travelling expense'."
+    },
+
+    // STAGE 6: Store & Send Quotation
+    {
+      id: "N13", stage: "S6", type: "system", code: "SYS-06",
+      title: "Immutable Quote Store & PDF Generator",
+      sub: "Saves versioned RefNo (FQLAB/xxxx/26-v1) in PostgreSQL + renders branded Quotation Template PDF to S3.",
+      x: 1656, y: 100, sla: "< 4s", actor: "Quotation Store",
+      where: "PostgreSQL (quotations + quotation_versions) + PDF Service + S3",
+      when: "Immediately on standard auto-pass or H3 approval.",
+      inputs: ["Approved pricing & sundries snapshot", "Quotation Report Format template", "Branch letterhead & Terms/Min Wt note"],
+      outputs: ["Immutable quotation_version row", "Signed PDF in S3", "quotation.generated event"],
+      tech: ["Append-only quotation_versions", "Deterministic HTML→PDF renderer", "SHA-256 audit hash"],
+      evidence: "Note 2 ('Q - Is Quotation stored? ✓', '[Quotation template]') & QLIMS ('Ref No: FQLAB/5291/26', 'Quotation Report Format')."
+    },
+    {
+      id: "N14", stage: "S6", type: "system", code: "SYS-07",
+      title: "WhatsApp & Email Quotation Dispatch",
+      sub: "Sends Quotation PDF + concise summary (Total, Min Sample Wt, Min Days) back to customer's WhatsApp and/or Email.",
+      x: 1656, y: 315, sla: "< 5s", actor: "Notification Hub",
+      where: "WhatsApp Cloud API + Email API",
+      when: "Immediately on quotation.generated.",
+      inputs: ["PDF download URL / media attachment", "Customer channel preference & opt-in status"],
+      outputs: ["Delivered PDF on WhatsApp / Email", "Delivery & Read receipts logged in Dashboard", "quotation.sent event"],
+      tech: ["WhatsApp Document Message API", "Brevo/SES Transactional Email", "Webhook receipt tracker"],
+      evidence: "Note 2 & Note 3 ('Email / WhatsApp' outbound quotation dispatch)."
+    },
+    {
+      id: "N15", stage: "S6", type: "system", code: "SYS-08",
+      title: "Lakshya QLIMS 5.0 Sync Bridge",
+      sub: "Optional Phase-1 async worker syncing verified New Customers & Sent/Accepted Quotations to legacy QLIMS 5.0.",
+      x: 1656, y: 525, sla: "Async < 30s", actor: "Strangler-Fig Bridge",
+      where: "Background Sync Worker + Legacy Alias Map",
+      when: "Triggered on quotation.sent / quotation.accepted during transition period.",
+      inputs: ["Approved quotation_version JSON", "parameter_legacy_aliases mapping"],
+      outputs: ["Synced record in Lakshya QLIMS 5.0 (zero manual re-typing)", "Sync audit status"],
+      tech: ["Idempotent queue worker", "Legacy alias table (resolves duplicate QLIMS IDs)", "DLQ retry"],
+      evidence: "Directly answers Note 2 ('Q - Want we create new database?') with safe coexistence alongside QLIMS 5.0."
+    },
+
+    // STAGE 7: 3-Day Follow-Up & Conversion
+    {
+      id: "N16", stage: "S7", type: "system", code: "SYS-09",
+      title: "3-Day Automated Follow-Up Timer",
+      sub: "Durable Temporal workflow waits 72h; auto-cancels if client replies/accepts; sends contextual WhatsApp/Email nudge on Day 3.",
+      x: 1980, y: 120, sla: "T+72h", actor: "Temporal Scheduler",
+      where: "Temporal.io Durable Workflow Engine",
+      when: "Started automatically on quotation.sent.",
+      inputs: ["quotation_id, version_no", "Contact WhatsApp/Email opt-in consent", "Reply/acceptance signal"],
+      outputs: ["Automated Day-3 follow-up message", "Triggers H4 Sales Escalation if still silent at Day 6"],
+      tech: ["Temporal durable sleep(72h)", "Meta-approved follow-up template", "Consent check"],
+      evidence: "Handwritten Note 2 ('3 day follow up' explicitly anchored to Quotation + Chat Dashboard)."
+    },
+    {
+      id: "N17", stage: "S7", type: "system", code: "SYS-10",
+      title: "Revision (v2) or Quote Acceptance",
+      sub: "If client edits tests → spawns immutable v2 (FQLAB/xxxx/26-R1); if client confirms/PO → marks ACCEPTED & emits handoff webhook.",
+      x: 1980, y: 335, sla: "< 2s", actor: "Lifecycle State Engine",
+      where: "Quotation Service + Outbound Webhook Dispatcher",
+      when: "Triggered when customer replies to Quotation or Day-3 Follow-Up.",
+      inputs: ["Customer approval / PO attachment", "OR parameter add/remove request"],
+      outputs: ["Status = ACCEPTED + quotation.accepted webhook (to downstream LIMS)", "OR Status = REVISED → loops to S4 as v2"],
+      tech: ["Immutable version counter (v1 → v2)", "HMAC-SHA256 outbound webhook"],
+      evidence: "Ensures every customer modification preserves full ISO 17025 §7.1 quotation revision history."
+    },
+    {
+      id: "N18", stage: "S7", type: "hitl", code: "GATE H4",
+      title: "Day-6 Sales Escalation & Negotiation",
+      sub: "Surfaces warm unconverted quote or price-negotiation reply on Dashboard for personal Sales Executive callback.",
+      x: 1980, y: 545, sla: "Day 6 / 4h", actor: "Sales Executive",
+      where: "Operator Dashboard — Warm Leads Queue (H4)",
+      when: "Triggered if silent 72h after Day-3 nudge OR customer asks to negotiate price/terms.",
+      inputs: ["Full WhatsApp/Email transcript", "Sent Quotation PDF & read receipts"],
+      outputs: ["Personal human follow-up call/message", "Approved revision (→ H3) OR Closed-Lost reason logged"],
+      hitlSpec: {
+        role: "Sales Executive / Account Manager",
+        compliance: "DPDP Opt-Out Respect & CRM Pipeline Governance",
+        action: "Converts hesitant prospects with human relationship touch while capturing lost-deal intelligence."
+      },
+      evidence: "Completes the '3 day follow up' + 'Chat + Database (Dashboard)' commercial conversion loop."
+    }
+  ];
+
+  const EDGES = [
+    // S1 -> S2
+    { from: "N01", to: "N02", type: "flow", label: "Inbound Msg" },
+    { from: "N02", to: "N03", type: "flow", label: "Name/Phone/Email" },
+    { from: "N03", to: "N04", type: "hitl-gate", label: "New / Unverified" },
+    { from: "N04", to: "N01", type: "hitl-gate", label: "Guidance Reply", bend: 44 },
+
+    // S2 -> S3
+    { from: "N03", to: "N05", type: "flow", label: "Existing OK" },
+    { from: "N04", to: "N05", type: "hitl-gate", label: "Onboarded" },
+    { from: "N05", to: "N06", type: "flow", label: "Product ID" },
+
+    // S3 -> S4
+    { from: "N06", to: "N07", type: "flow", label: "Defined Service" },
+    { from: "N06", to: "N09", type: "hitl-gate", label: "No Defined / c<0.92" },
+    { from: "N07", to: "N08", type: "flow", label: "3 Tiers / Known" },
+    { from: "N07", to: "N09", type: "hitl-gate", label: "New Items", bend: 28 },
+    { from: "N09", to: "N01", type: "ai-loop", label: "Ask Elements (WA/Email)", bend: -58 },
+
+    // S4 -> S5
+    { from: "N08", to: "N10", type: "flow", label: "Confirmed Scope" },
+    { from: "N09", to: "N10", type: "hitl-gate", label: "Fixed & Scoped" },
+    { from: "N10", to: "N11", type: "flow", label: "Fees + Min Wt/Days" },
+    { from: "N11", to: "N12", type: "hitl-gate", label: "Disc / Travel / New" },
+
+    // S5 -> S6
+    { from: "N11", to: "N13", type: "flow", label: "Standard Auto-Pass" },
+    { from: "N12", to: "N13", type: "hitl-gate", label: "Approved" },
+    { from: "N13", to: "N14", type: "flow", label: "PDF Ready" },
+    { from: "N13", to: "N15", type: "flow", label: "Async Sync", bend: 30 },
+
+    // S6 -> S7
+    { from: "N14", to: "N16", type: "timer-loop", label: "Start 72h Timer" },
+    { from: "N14", to: "N17", type: "flow", label: "Client Replies" },
+    { from: "N16", to: "N14", type: "timer-loop", label: "Day-3 Nudge", bend: -42 },
+    { from: "N16", to: "N18", type: "hitl-gate", label: "Silent Day 6", bend: 32 },
+    { from: "N17", to: "N07", type: "ai-loop", label: "Edit → Revise (v2)", bend: 58 },
+    { from: "N17", to: "N15", type: "flow", label: "Accepted → QLIMS", bend: 24 },
+    { from: "N18", to: "N12", type: "hitl-gate", label: "Negotiated Revision", bend: 44 }
+  ];
+
+  const SCENARIOS = {
+    none: { label: "", nodes: null },
+    existing_std: {
+      label: "Scenario 1 — Existing Client + Standard FSSAI Package: WhatsApp Msg → Auto-Verified → Bakery [013] → FSSAI Standard → Deterministic GST Quote PDF → Sent in < 3 min + 3-Day Timer.",
+      nodes: ["N01", "N02", "N03", "N05", "N06", "N07", "N08", "N10", "N11", "N13", "N14", "N16"]
+    },
+    needs_advice: {
+      label: "Scenario 2 — Unsure Client Needs Guidance: AI asks 'What is reason?' → Searches 'How Handled Previously' via pgvector RAG → Sends [Standard], [Suggestion], [Basic] → Client picks [Suggestion] → Quote PDF Dispatched.",
+      nodes: ["N01", "N02", "N03", "N05", "N06", "N07", "N08", "N10", "N11", "N13", "N14"]
+    },
+    new_unmapped: {
+      label: "Scenario 3 — New Client + Unmapped Analyte: H1 New Customer Onboarding & Guidance → No Defined Service → H2 'Ask Elements' Loop over WA/Email → Technical Coordinator fixes Fee/Min Wt → H3 Quote Sign-Off → Dispatched.",
+      nodes: ["N01", "N02", "N03", "N04", "N05", "N06", "N09", "N10", "N11", "N12", "N13", "N14", "N15"]
+    },
+    followup_rev: {
+      label: "Scenario 4 — 3-Day Follow-Up → Revision (v2) → Acceptance: Day-3 Temporal Nudge triggers client reply asking to tweak parameters → Immutable v2 (FQLAB/xxxx/26-R1) generated → Client Accepts → Synced to QLIMS 5.0.",
+      nodes: ["N14", "N16", "N17", "N07", "N08", "N10", "N11", "N13", "N15"]
+    }
+  };
+
+  const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+  const NODE_W = 244;
+
+  document.getElementById("cnt-all").textContent = NODES.length;
+  document.getElementById("cnt-sys").textContent = NODES.filter(n => n.type === "system").length;
+  document.getElementById("cnt-ai").textContent = NODES.filter(n => n.type === "ai").length;
+  document.getElementById("cnt-hitl").textContent = NODES.filter(n => n.type === "hitl").length;
+
+  // Render Stages
+  const stagesLayer = document.getElementById("stages-layer");
+  const stageJumpBar = document.getElementById("stageJumpBar");
+  STAGES.forEach(st => {
+    const band = document.createElement("div");
+    band.className = "stage-band";
+    band.style.left = st.x + "px";
+    band.style.width = st.w + "px";
+    band.innerHTML = `<div class="stage-header">
+      <span class="stage-code">${st.code}</span>
+      <span class="stage-title">${st.title}</span>
+      <span class="stage-when">${st.when}</span>
+    </div>`;
+    stagesLayer.appendChild(band);
+
+    const jbtn = document.createElement("button");
+    jbtn.className = "stage-btn";
+    jbtn.textContent = st.id;
+    jbtn.title = `${st.code}: ${st.title}`;
+    jbtn.addEventListener("click", () => focusStage(st));
+    stageJumpBar.appendChild(jbtn);
+  });
+
+  // Render Nodes FIRST so we measure exact height for pixel-exact SVG arrows
+  const nodesLayer = document.getElementById("nodes-layer");
+  const nodeEls = {};
+  const nodeRects = {};
+  const typeLabel = { system: "Automated System", ai: "AI Processing", hitl: "Human Approval" };
+  const tooltip = document.getElementById("tooltip");
+
+  NODES.forEach(n => {
+    const el = document.createElement("div");
+    el.className = `node ${n.type}`;
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    el.dataset.id = n.id;
+    el.innerHTML = `
+      <div class="node-top">
+        <span class="badge ${n.type}">${typeLabel[n.type]}</span>
+        <span class="node-code">${n.code}</span>
+      </div>
+      <div class="node-title">${n.title}</div>
+      <div class="node-sub">${n.sub}</div>
+      <div class="node-meta">
+        <span>${n.actor}</span>
+        <span class="sla-tag">${n.sla}</span>
+      </div>
+    `;
+    el.addEventListener("mouseenter", ev => onNodeHover(n, ev));
+    el.addEventListener("mousemove", ev => moveTooltip(ev));
+    el.addEventListener("mouseleave", onNodeLeave);
+    el.addEventListener("click", ev => { ev.stopPropagation(); tooltip.classList.remove("visible"); selectNode(n.id); });
+    nodesLayer.appendChild(el);
+    nodeEls[n.id] = el;
+    nodeRects[n.id] = { x: n.x, y: n.y, w: el.offsetWidth || NODE_W, h: el.offsetHeight || 148 };
+  });
+
+  // Render SVG Edges
+  const svg = document.getElementById("edges-layer");
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  const markerColors = { flow: "#64748b", "ai-loop": "#8b5cf6", "hitl-gate": "#f59e0b", "timer-loop": "#10b981" };
+  Object.entries(markerColors).forEach(([key, color]) => {
+    const m = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+    m.setAttribute("id", `arrow-${key}`);
+    m.setAttribute("viewBox", "0 0 10 10");
+    m.setAttribute("refX", "8.5");
+    m.setAttribute("refY", "5");
+    m.setAttribute("markerWidth", "6");
+    m.setAttribute("markerHeight", "6");
+    m.setAttribute("orient", "auto-start-reverse");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", "M 0 1.5 L 9 5 L 0 8.5 z");
+    p.setAttribute("fill", color);
+    m.appendChild(p);
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  const edgeEls = [];
+  function computeEdgePath(e) {
+    const a = nodeRects[e.from];
+    const b = nodeRects[e.to];
+    const sameCol = Math.abs(a.x - b.x) < 40;
+    let x1, y1, x2, y2, d, lx, ly;
+
+    if (sameCol) {
+      x1 = a.x + a.w / 2;
+      y1 = a.y + a.h;
+      x2 = b.x + b.w / 2;
+      y2 = b.y;
+      if (e.bend) {
+        const cx = x1 + e.bend * 2.5;
+        d = `M ${x1} ${y1} Q ${cx} ${(y1 + y2) / 2} ${x2} ${y2}`;
+        lx = cx - 8; ly = (y1 + y2) / 2;
+      } else {
+        d = `M ${x1} ${y1} L ${x2} ${y2}`;
+        lx = x1 + 6; ly = (y1 + y2) / 2;
+      }
+    } else if (b.x > a.x) {
+      x1 = a.x + a.w;
+      y1 = a.y + a.h / 2;
+      x2 = b.x;
+      y2 = b.y + b.h / 2;
+      const dx = (x2 - x1) * 0.48;
+      const bendY = e.bend || 0;
+      d = `M ${x1} ${y1} C ${x1 + dx} ${y1 + bendY}, ${x2 - dx} ${y2 + bendY}, ${x2} ${y2}`;
+      lx = (x1 + x2) / 2;
+      ly = (y1 + y2) / 2 + bendY * 0.72 - 6;
+    } else {
+      const goBottom = (e.bend || 0) > 0;
+      x1 = a.x + a.w / 2;
+      y1 = goBottom ? a.y + a.h : a.y;
+      x2 = b.x + b.w / 2;
+      y2 = goBottom ? b.y + b.h : b.y;
+      const arcY = goBottom ? Math.max(y1, y2) + Math.abs(e.bend) + 36 : Math.min(y1, y2) - Math.abs(e.bend) - 62;
+      d = `M ${x1} ${y1} C ${x1} ${arcY}, ${x2} ${arcY}, ${x2} ${y2}`;
+      lx = (x1 + x2) / 2;
+      ly = arcY + (goBottom ? -6 : 12);
+    }
+    return { d, lx, ly };
+  }
+
+  EDGES.forEach(e => {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const { d, lx, ly } = computeEdgePath(e);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", `edge-path ${e.type}`);
+    path.setAttribute("marker-end", `url(#arrow-${e.type})`);
+    g.appendChild(path);
+
+    if (e.label) {
+      const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      txt.setAttribute("x", lx);
+      txt.setAttribute("y", ly);
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("class", "edge-label-txt");
+      txt.textContent = e.label;
+
+      const w = Math.max(46, e.label.length * 5.6 + 10);
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", lx - w / 2);
+      rect.setAttribute("y", ly - 10);
+      rect.setAttribute("width", w);
+      rect.setAttribute("height", 14);
+      rect.setAttribute("class", "edge-label-bg");
+      g.appendChild(rect);
+      g.appendChild(txt);
+    }
+    svg.appendChild(g);
+    edgeEls.push({ edge: e, g, path });
+  });
+
+  // Render Mobile / Responsive Vertical List View
+  const listView = document.getElementById("listView");
+  const mobileCardEls = {};
+  const listStageEls = {};
+  STAGES.forEach(st => {
+    const sec = document.createElement("div");
+    sec.className = "list-stage";
+    sec.id = `list-stage-${st.id}`;
+    sec.innerHTML = `<div class="list-stage-head">
+      <div>
+        <div class="stage-code">${st.code}</div>
+        <div class="stage-title">${st.title}</div>
+      </div>
+      <span class="stage-when">${st.when}</span>
+    </div><div class="list-stage-cards"></div>`;
+    const cardsHost = sec.querySelector(".list-stage-cards");
+    NODES.filter(n => n.stage === st.id).forEach(n => {
+      const outs = EDGES.filter(e => e.from === n.id);
+      const card = document.createElement("div");
+      card.className = `m-card ${n.type}`;
+      card.dataset.id = n.id;
+      card.innerHTML = `
+        <div class="node-top">
+          <span class="badge ${n.type}">${typeLabel[n.type]}</span>
+          <span class="node-code">${n.code}</span>
+        </div>
+        <div class="node-title">${n.title}</div>
+        <div class="node-sub" style="margin-bottom:4px;">${n.sub}</div>
+        <div class="node-meta">
+          <span>${n.actor}</span>
+          <span class="sla-tag">${n.sla}</span>
+        </div>
+        ${outs.length ? `<div class="m-flows">${outs.map(o => `<span class="m-flow-chip ${o.type}">→ ${o.label ? o.label + ": " : ""}${nodeMap[o.to].code}</span>`).join("")}</div>` : ""}
+      `;
+      card.addEventListener("click", () => selectNode(n.id));
+      cardsHost.appendChild(card);
+      mobileCardEls[n.id] = card;
+    });
+    listView.appendChild(sec);
+    listStageEls[st.id] = sec;
+  });
+
+  // Interaction State
+  let activeFilter = "all";
+  let activeScenario = "none";
+  let selectedId = null;
+  let searchQuery = "";
+  const drawerBackdrop = document.getElementById("drawerBackdrop");
+  const viewModeBtn = document.getElementById("viewModeBtn");
+
+  function setViewMode(mode) {
+    const isList = mode === "list";
+    document.body.classList.toggle("mode-list", isList);
+    viewModeBtn.textContent = isList ? "⊞ Canvas" : "☰ List";
+    if (!isList) {
+      requestAnimationFrame(() => fitView());
+    }
+  }
+  viewModeBtn.addEventListener("click", () => {
+    setViewMode(document.body.classList.contains("mode-list") ? "canvas" : "list");
+  });
+
+  function applyVisualState(hoverId = null) {
+    const scenNodes = activeScenario !== "none" ? new Set(SCENARIOS[activeScenario].nodes) : null;
+    const focusId = hoverId || selectedId;
+    let connected = null;
+    if (focusId) {
+      connected = new Set([focusId]);
+      EDGES.forEach(e => {
+        if (e.from === focusId) connected.add(e.to);
+        if (e.to === focusId) connected.add(e.from);
+      });
+    }
+    const q = searchQuery.trim().toLowerCase();
+
+    NODES.forEach(n => {
+      const el = nodeEls[n.id];
+      const mEl = mobileCardEls[n.id];
+      const okFilter = activeFilter === "all" || n.type === activeFilter;
+      const okScen = !scenNodes || scenNodes.has(n.id);
+      const okFocus = !connected || connected.has(n.id);
+      const okSearch = !q || JSON.stringify(n).toLowerCase().includes(q);
+      const dim = !(okFilter && okScen && okFocus && okSearch);
+      const dimMobile = !(okFilter && okScen && okSearch);
+      el.classList.toggle("dimmed", dim);
+      el.classList.toggle("selected", n.id === selectedId);
+      el.classList.toggle("search-match", Boolean(q && okSearch));
+      if (mEl) {
+        mEl.classList.toggle("dimmed", dimMobile);
+        mEl.classList.toggle("selected", n.id === selectedId);
+        mEl.classList.toggle("search-match", Boolean(q && okSearch));
+      }
+    });
+
+    edgeEls.forEach(({ edge, path, g }) => {
+      const bothScen = !scenNodes || (scenNodes.has(edge.from) && scenNodes.has(edge.to));
+      const touchesFocus = !focusId || edge.from === focusId || edge.to === focusId;
+      const show = bothScen && touchesFocus;
+      path.classList.toggle("dimmed", !show);
+      path.classList.toggle("highlighted", Boolean((focusId && touchesFocus && bothScen) || (scenNodes && bothScen && !focusId)));
+      g.style.opacity = show ? "1" : "0.14";
+    });
+  }
+
+  function onNodeHover(n, ev) {
+    tooltip.innerHTML = `
+      <div class="tooltip-title">${n.code} — ${n.title}</div>
+      <div class="tooltip-row"><strong>Where:</strong> ${n.where}</div>
+      <div class="tooltip-row"><strong>When:</strong> ${n.when}</div>
+      <div class="tooltip-row"><strong>Actor / SLA:</strong> ${n.actor} • ${n.sla}</div>
+      <div class="tooltip-hint">Click node to open engineering spec →</div>
+    `;
+    tooltip.classList.add("visible");
+    moveTooltip(ev);
+    applyVisualState(n.id);
+  }
+  function moveTooltip(ev) {
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + 325 > window.innerWidth) x = ev.clientX - 328;
+    if (y + 155 > window.innerHeight) y = ev.clientY - 148;
+    tooltip.style.left = x + "px";
+    tooltip.style.top = y + "px";
+  }
+  function onNodeLeave() { tooltip.classList.remove("visible"); applyVisualState(null); }
+
+  const drawer = document.getElementById("drawer");
+  const drawerBody = document.getElementById("drawerBody");
+  const dBadges = document.getElementById("d-badges");
+  const dTitle = document.getElementById("d-title");
+
+  function selectNode(id) {
+    selectedId = id;
+    const n = nodeMap[id];
+    dBadges.innerHTML = `
+      <span class="badge ${n.type}">${typeLabel[n.type]}</span>
+      <span class="code-chip">${n.code}</span>
+      <span class="code-chip">${n.stage}</span>
+      <span class="code-chip">${n.sla}</span>
+    `;
+    dTitle.textContent = n.title;
+
+    const upstream = EDGES.filter(e => e.to === id).map(e => e.from);
+    const downstream = EDGES.filter(e => e.from === id).map(e => e.to);
+
+    let extraHtml = "";
+    if (n.aiSpec) {
+      extraHtml = `<div class="d-section" style="border-color:var(--ai-border);">
+        <h4 style="color:var(--ai);">AI Internals, Confidence &amp; Guardrails</h4>
+        <div class="d-kv">
+          <div class="d-k">Models</div><div class="d-v">${n.aiSpec.model}</div>
+          <div class="d-k">Thresholds</div><div class="d-v">${n.aiSpec.thresholds}</div>
+          <div class="d-k">Guardrails</div><div class="d-v">${n.aiSpec.guardrail}</div>
+        </div></div>`;
+    } else if (n.hitlSpec) {
+      extraHtml = `<div class="d-section" style="border-color:var(--hitl-border);">
+        <h4 style="color:var(--hitl);">Mandatory Human Approval Governance</h4>
+        <div class="d-kv">
+          <div class="d-k">Owner Role</div><div class="d-v">${n.hitlSpec.role}</div>
+          <div class="d-k">Compliance</div><div class="d-v">${n.hitlSpec.compliance}</div>
+          <div class="d-k">Enforcement</div><div class="d-v">${n.hitlSpec.action}</div>
+        </div></div>`;
+    } else if (n.tech) {
+      extraHtml = `<div class="d-section" style="border-color:var(--sys-border);">
+        <h4 style="color:var(--sys);">Engineering Stack</h4>
+        <div>${n.tech.map(t => `<span class="code-chip">${t}</span>`).join("")}</div></div>`;
+    }
+
+    drawerBody.innerHTML = `
+      <div class="d-section">
+        <h4>What, Where &amp; When</h4>
+        <div class="d-kv">
+          <div class="d-k">What</div><div class="d-v">${n.sub}</div>
+          <div class="d-k">Where</div><div class="d-v">${n.where}</div>
+          <div class="d-k">When</div><div class="d-v">${n.when}</div>
+          <div class="d-k">Actor</div><div class="d-v">${n.actor}</div>
+        </div>
+      </div>
+      ${extraHtml}
+      <div class="d-section">
+        <h4>Inputs &amp; Outputs</h4>
+        <p style="font-weight:700;color:var(--text);margin-bottom:4px;">Inputs</p>
+        <ul>${n.inputs.map(i => `<li>${i}</li>`).join("")}</ul>
+        <p style="font-weight:700;color:var(--text);margin:10px 0 4px;">Outputs</p>
+        <ul>${n.outputs.map(o => `<li>${o}</li>`).join("")}</ul>
+      </div>
+      <div class="evidence-box">
+        <strong style="display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;color:var(--accent-ok);">Traceability to Raw Lab Notes &amp; QLIMS</strong>
+        ${n.evidence}
+      </div>
+      <div class="d-section">
+        <h4>Connected Nodes</h4>
+        <p style="font-size:11px;margin-bottom:5px;">Upstream:</p>
+        <div class="nav-links">
+          ${upstream.length ? [...new Set(upstream)].map(u => `<button class="nav-chip" data-jump="${u}">← ${nodeMap[u].code}: ${nodeMap[u].title}</button>`).join("") : `<span style="font-size:11px;color:var(--text-dim);">Entry point</span>`}
+        </div>
+        <p style="font-size:11px;margin:10px 0 5px;">Downstream:</p>
+        <div class="nav-links">
+          ${downstream.length ? [...new Set(downstream)].map(u => `<button class="nav-chip" data-jump="${u}">${nodeMap[u].code}: ${nodeMap[u].title} →</button>`).join("") : `<span style="font-size:11px;color:var(--text-dim);">End of Enquiry Flow</span>`}
+        </div>
+      </div>
+    `;
+    drawerBody.querySelectorAll("[data-jump]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const t = nodeRects[btn.dataset.jump];
+        selectNode(btn.dataset.jump);
+        centerOnPoint(t.x + t.w / 2, t.y + t.h / 2);
+      });
+    });
+    drawer.classList.add("open");
+    if (window.innerWidth <= 900) drawerBackdrop.classList.add("open");
+    applyVisualState(null);
+  }
+
+  function closeDrawer() {
+    drawer.classList.remove("open");
+    drawerBackdrop.classList.remove("open");
+    selectedId = null;
+    applyVisualState(null);
+  }
+  document.getElementById("drawerClose").addEventListener("click", closeDrawer);
+  drawerBackdrop.addEventListener("click", closeDrawer);
+
+  document.querySelectorAll("#filterBar .pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#filterBar .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFilter = btn.dataset.filter;
+      applyVisualState(null);
+    });
+  });
+
+  const scenarioBanner = document.getElementById("scenarioBanner");
+  const scenarioText = document.getElementById("scenarioText");
+  function setScenario(key) {
+    activeScenario = key;
+    document.querySelectorAll("#scenarioBar .scenario-btn").forEach(b => b.classList.toggle("active", b.dataset.scenario === key));
+    if (key === "none") scenarioBanner.classList.remove("visible");
+    else { scenarioText.textContent = SCENARIOS[key].label; scenarioBanner.classList.add("visible"); }
+    applyVisualState(null);
+  }
+  document.querySelectorAll("#scenarioBar .scenario-btn").forEach(btn => btn.addEventListener("click", () => setScenario(btn.dataset.scenario)));
+  document.getElementById("clearScenario").addEventListener("click", () => setScenario("none"));
+
+  document.getElementById("searchInput").addEventListener("input", e => { searchQuery = e.target.value; applyVisualState(null); });
+  const themeBtn = document.getElementById("themeBtn");
+  themeBtn.addEventListener("click", () => {
+    document.body.classList.toggle("light");
+    themeBtn.textContent = document.body.classList.contains("light") ? "☾ Dark" : "☀ Light";
+  });
+
+  // Pan & Zoom
+  const workspace = document.getElementById("workspace");
+  const viewport = document.getElementById("viewport");
+  const zoomPct = document.getElementById("zoomPct");
+  let scale = 0.72, panX = 18, panY = 12, dragging = false, startX = 0, startY = 0;
+
+  function renderTransform() {
+    viewport.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    zoomPct.textContent = Math.round(scale * 100) + "%";
+  }
+  function fitView() {
+    const ww = workspace.clientWidth, wh = workspace.clientHeight;
+    scale = Math.min(1.0, Math.max(0.45, Math.min((ww - 36) / 2290, (wh - 54) / 840)));
+    panX = Math.max(14, (ww - 2280 * scale) / 2);
+    panY = Math.max(28, (wh - 760 * scale) / 2);
+    renderTransform();
+  }
+  function focusStage(st) {
+    if (document.body.classList.contains("mode-list")) {
+      const sec = listStageEls[st.id];
+      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    scale = 0.92;
+    const ww = workspace.clientWidth - (drawer.classList.contains("open") && window.innerWidth > 900 ? 440 : 0);
+    panX = ww / 2 - (st.x + st.w / 2) * scale;
+    panY = 18;
+    renderTransform();
+  }
+  function centerOnPoint(px, py) {
+    if (document.body.classList.contains("mode-list")) return;
+    const ww = workspace.clientWidth - (drawer.classList.contains("open") && window.innerWidth > 900 ? 440 : 0);
+    panX = ww / 2 - px * scale;
+    panY = workspace.clientHeight / 2 - py * scale;
+    renderTransform();
+  }
+
+  workspace.addEventListener("mousedown", e => {
+    if (e.target.closest(".node")) return;
+    dragging = true; workspace.classList.add("dragging");
+    startX = e.clientX - panX; startY = e.clientY - panY;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    panX = e.clientX - startX; panY = e.clientY - startY; renderTransform();
+  });
+  window.addEventListener("mouseup", () => { dragging = false; workspace.classList.remove("dragging"); });
+
+  // Touch 1-finger pan & 2-finger pinch zoom on mobile/tablet canvas
+  let touchMode = null, pinchStartDist = 0, pinchStartScale = 1, pinchMidX = 0, pinchMidY = 0;
+  workspace.addEventListener("touchstart", e => {
+    if (e.touches.length === 1 && !e.target.closest(".node")) {
+      touchMode = "pan";
+      startX = e.touches[0].clientX - panX;
+      startY = e.touches[0].clientY - panY;
+    } else if (e.touches.length === 2) {
+      touchMode = "pinch";
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartScale = scale;
+      const rect = workspace.getBoundingClientRect();
+      pinchMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+      pinchMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+    }
+  }, { passive: true });
+  workspace.addEventListener("touchmove", e => {
+    if (touchMode === "pan" && e.touches.length === 1) {
+      e.preventDefault();
+      panX = e.touches[0].clientX - startX;
+      panY = e.touches[0].clientY - startY;
+      renderTransform();
+    } else if (touchMode === "pinch" && e.touches.length === 2 && pinchStartDist > 0) {
+      e.preventDefault();
+      const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      const next = Math.min(1.6, Math.max(0.32, pinchStartScale * (dist / pinchStartDist)));
+      panX = pinchMidX - (pinchMidX - panX) * (next / scale);
+      panY = pinchMidY - (pinchMidY - panY) * (next / scale);
+      scale = next;
+      renderTransform();
+    }
+  }, { passive: false });
+  workspace.addEventListener("touchend", () => { touchMode = null; });
+
+  workspace.addEventListener("wheel", e => {
+    e.preventDefault();
+    const rect = workspace.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const next = Math.min(1.6, Math.max(0.38, scale * (e.deltaY < 0 ? 1.1 : 0.91)));
+    panX = mx - (mx - panX) * (next / scale);
+    panY = my - (my - panY) * (next / scale);
+    scale = next; renderTransform();
+  }, { passive: false });
+
+  document.getElementById("zoomIn").addEventListener("click", () => { scale = Math.min(1.6, scale * 1.15); renderTransform(); });
+  document.getElementById("zoomOut").addEventListener("click", () => { scale = Math.max(0.35, scale * 0.87); renderTransform(); });
+  document.getElementById("zoomFit").addEventListener("click", fitView);
+
+  window.addEventListener("resize", () => {
+    if (!document.body.classList.contains("mode-list")) fitView();
+  });
+
+  // Default to vertical list on phones (< 900px), interactive SVG canvas on desktop
+  setViewMode(window.innerWidth <= 900 ? "list" : "canvas");
+  applyVisualState(null);
+})();
+</script>
+</body>
+</html>

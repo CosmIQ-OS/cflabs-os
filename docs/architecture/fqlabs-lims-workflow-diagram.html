@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Enterprise LIMS + HITL AI Workflow Architecture (FQLABS / Multi-Vertical)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg-elev: #111a2e;
+    --bg-panel: #0f172a;
+    --border: #1e293b;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+
+    --sys: #0ea5e9;
+    --sys-bg: rgba(14, 165, 233, 0.12);
+    --sys-border: rgba(14, 165, 233, 0.55);
+
+    --ai: #8b5cf6;
+    --ai-bg: rgba(139, 92, 246, 0.14);
+    --ai-border: rgba(139, 92, 246, 0.62);
+
+    --hitl: #f59e0b;
+    --hitl-crit: #ef4444;
+    --hitl-bg: rgba(245, 158, 11, 0.14);
+    --hitl-border: rgba(245, 158, 11, 0.7);
+
+    --accent-ok: #10b981;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --radius: 12px;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  }
+
+  body.light {
+    --bg: #f4f6fa;
+    --bg-elev: #ffffff;
+    --bg-panel: #ffffff;
+    --border: #dde3ee;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #64748b;
+
+    --sys: #0284c7;
+    --sys-bg: rgba(2, 132, 199, 0.08);
+    --sys-border: rgba(2, 132, 199, 0.55);
+
+    --ai: #7c3aed;
+    --ai-bg: rgba(124, 58, 237, 0.09);
+    --ai-border: rgba(124, 58, 237, 0.6);
+
+    --hitl: #d97706;
+    --hitl-crit: #dc2626;
+    --hitl-bg: rgba(217, 119, 6, 0.1);
+    --hitl-border: rgba(217, 119, 6, 0.72);
+
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: var(--font); background: var(--bg); color: var(--text); }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 18px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    z-index: 30;
+    position: relative;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 240px;
+  }
+  .brand > div:last-child { min-width: 0; overflow: hidden; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--sys), var(--ai));
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 13px; color: #fff; flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+  }
+  .brand h1 { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand p { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .legend-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600;
+    background: transparent; color: var(--text-muted);
+    border: 1px solid var(--border-strong);
+    cursor: pointer; transition: all 0.16s ease;
+    user-select: none; white-space: nowrap;
+  }
+  .pill:hover { border-color: var(--text-muted); color: var(--text); }
+  .pill.active { color: var(--text); background: rgba(148,163,184,0.12); border-color: var(--text); }
+  .pill.active[data-filter="system"] { background: var(--sys-bg); border-color: var(--sys); color: var(--sys); }
+  .pill.active[data-filter="ai"] { background: var(--ai-bg); border-color: var(--ai); color: var(--ai); }
+  .pill.active[data-filter="hitl"] { background: var(--hitl-bg); border-color: var(--hitl); color: var(--hitl); }
+
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.sys { background: var(--sys); box-shadow: 0 0 8px var(--sys); }
+  .dot.ai { background: var(--ai); box-shadow: 0 0 8px var(--ai); }
+  .dot.hitl { background: var(--hitl); box-shadow: 0 0 8px var(--hitl); }
+
+  .controls-right {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .search-box {
+    position: relative;
+  }
+  .search-box input {
+    width: 210px; padding: 7px 11px 7px 30px;
+    border-radius: 8px; border: 1px solid var(--border-strong);
+    background: var(--bg); color: var(--text);
+    font-size: 12px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .search-box input:focus { border-color: var(--sys); }
+  .search-box svg {
+    position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; color: var(--text-dim); pointer-events: none;
+  }
+  .btn {
+    padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg); color: var(--text);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--sys); color: var(--sys); }
+
+  /* Sub-toolbar: Scenarios + Stage Jump */
+  .subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    z-index: 25;
+    position: relative;
+  }
+  .subbar-group {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .subbar-label {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-dim); margin-right: 4px;
+  }
+  .scenario-btn, .stage-btn {
+    padding: 4px 10px; border-radius: 6px;
+    font-size: 11.5px; font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--bg); color: var(--text-muted);
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .scenario-btn:hover, .stage-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .scenario-btn.active {
+    background: linear-gradient(135deg, rgba(14,165,233,0.18), rgba(139,92,246,0.2));
+    border-color: var(--ai); color: var(--text);
+  }
+
+  /* Main Workspace */
+  .workspace {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 103px);
+    overflow: hidden;
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: grab;
+  }
+  .workspace.dragging { cursor: grabbing; }
+
+  .canvas-viewport {
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* Stage Columns Backdrop */
+  .stage-band {
+    position: absolute;
+    top: 18px;
+    height: 900px;
+    border-radius: 14px;
+    border: 1px dashed var(--border-strong);
+    background: rgba(15, 23, 42, 0.25);
+    pointer-events: none;
+  }
+  body.light .stage-band { background: rgba(255, 255, 255, 0.55); }
+  .stage-header {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .stage-code {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    color: var(--sys); letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .stage-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .stage-when { font-size: 10.5px; color: var(--text-dim); }
+
+  /* Edges SVG */
+  svg#edges-layer {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .edge-path {
+    fill: none;
+    stroke-width: 2.1;
+    transition: opacity 0.2s, stroke-width 0.2s;
+  }
+  .edge-path.flow { stroke: #475569; }
+  .edge-path.ai-loop { stroke: var(--ai); stroke-dasharray: 6 4; }
+  .edge-path.hitl-gate { stroke: var(--hitl); stroke-dasharray: 4 3; }
+  .edge-path.crit-gate { stroke: var(--hitl-crit); stroke-width: 2.4; }
+  .edge-path.timer-loop { stroke: #10b981; stroke-dasharray: 7 4; }
+  .edge-path.dimmed { opacity: 0.12; }
+  .edge-path.highlighted { stroke-width: 3.3; opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+
+  .edge-label-bg { fill: var(--bg-elev); stroke: var(--border-strong); stroke-width: 1; rx: 4; }
+  .edge-label-txt { font-family: var(--font); font-size: 9.5px; font-weight: 600; fill: var(--text-muted); }
+
+  /* Workflow Nodes */
+  .node {
+    position: absolute;
+    width: 236px;
+    border-radius: var(--radius);
+    padding: 11px 12px;
+    background: var(--bg-elev);
+    border: 1.5px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease, border-color 0.16s ease;
+    user-select: none;
+  }
+  .node:hover { transform: translateY(-2px); z-index: 10; }
+  .node.system { border-color: var(--sys-border); background: linear-gradient(180deg, var(--sys-bg), var(--bg-elev) 42%); }
+  .node.ai { border-color: var(--ai-border); background: linear-gradient(180deg, var(--ai-bg), var(--bg-elev) 44%); }
+  .node.hitl { border-color: var(--hitl-border); background: linear-gradient(180deg, var(--hitl-bg), var(--bg-elev) 44%); }
+  .node.hitl.critical { border-color: var(--hitl-crit); }
+
+  .node.dimmed { opacity: 0.2; filter: grayscale(0.5); }
+  .node.selected {
+    outline: 2.5px solid var(--text);
+    outline-offset: 2px;
+    transform: translateY(-3px) scale(1.02);
+    z-index: 15;
+  }
+  .node.search-match {
+    box-shadow: 0 0 0 3px #10b981, var(--shadow);
+  }
+
+  .node-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 6px;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 9.5px; font-weight: 700;
+    padding: 2px 7px; border-radius: 5px;
+    letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .badge.system { background: var(--sys-bg); color: var(--sys); border: 1px solid var(--sys-border); }
+  .badge.ai { background: var(--ai-bg); color: var(--ai); border: 1px solid var(--ai-border); }
+  .badge.hitl { background: var(--hitl-bg); color: var(--hitl); border: 1px solid var(--hitl-border); }
+  .badge.hitl.critical { background: rgba(239,68,68,0.16); color: var(--hitl-crit); border-color: var(--hitl-crit); }
+
+  .node-code { font-family: var(--mono); font-size: 10px; color: var(--text-dim); font-weight: 700; }
+  .node-title { font-size: 12.5px; font-weight: 700; line-height: 1.28; margin-bottom: 4px; color: var(--text); }
+  .node-sub { font-size: 11px; line-height: 1.35; color: var(--text-muted); margin-bottom: 7px; }
+  .node-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding-top: 6px; border-top: 1px solid var(--border);
+    font-size: 10px; color: var(--text-dim); font-family: var(--mono);
+  }
+  .sla-tag { color: var(--accent-ok); font-weight: 600; }
+  .node.hitl .sla-tag { color: var(--hitl); }
+  .node.hitl.critical .sla-tag { color: var(--hitl-crit); }
+
+  /* Floating Hover Tooltip */
+  .tooltip {
+    position: fixed;
+    pointer-events: none;
+    z-index: 60;
+    max-width: 310px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    font-size: 11.5px;
+    display: none;
+  }
+  .tooltip.visible { display: block; }
+  .tooltip-title { font-weight: 700; margin-bottom: 4px; font-size: 12.5px; }
+  .tooltip-row { margin-top: 4px; color: var(--text-muted); line-height: 1.35; }
+  .tooltip-row strong { color: var(--text); }
+  .tooltip-hint { margin-top: 6px; font-size: 10.5px; color: var(--sys); font-weight: 600; }
+
+  /* Slide-Over Detail Inspector Drawer */
+  .drawer {
+    position: fixed;
+    top: 103px; right: 0;
+    width: 440px; max-width: 92vw;
+    height: calc(100vh - 103px);
+    background: var(--bg-elev);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.45);
+    transform: translateX(102%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 50;
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  }
+  .drawer-close {
+    background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+    width: 28px; height: 28px; border-radius: 7px; cursor: pointer;
+    font-size: 16px; line-height: 1; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .drawer-close:hover { border-color: var(--hitl-crit); color: var(--hitl-crit); }
+  .drawer-body {
+    padding: 16px 18px 28px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .d-section {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 13px;
+  }
+  .d-section h4 {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-dim); margin-bottom: 7px;
+  }
+  .d-section p, .d-section li {
+    font-size: 12.3px; line-height: 1.5; color: var(--text-muted);
+  }
+  .d-section ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .d-kv {
+    display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px;
+    font-size: 12px; line-height: 1.45;
+  }
+  .d-k { color: var(--text-dim); font-weight: 600; }
+  .d-v { color: var(--text); }
+  .code-chip {
+    display: inline-block; font-family: var(--mono); font-size: 11px;
+    padding: 2px 6px; border-radius: 5px; background: var(--bg-elev);
+    border: 1px solid var(--border-strong); color: var(--sys); margin: 2px 3px 2px 0;
+  }
+  .evidence-box {
+    border-left: 3px solid var(--accent-ok);
+    background: rgba(16, 185, 129, 0.08);
+    padding: 10px 12px; border-radius: 0 8px 8px 0;
+    font-size: 12px; line-height: 1.45; color: var(--text);
+  }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .nav-chip {
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+    border: 1px solid var(--border-strong); background: var(--bg-elev); color: var(--text);
+    cursor: pointer;
+  }
+  .nav-chip:hover { border-color: var(--sys); color: var(--sys); }
+
+  /* Floating Zoom & Stats HUD */
+  .hud-bottom {
+    position: fixed;
+    left: 16px; bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 6px 10px;
+    box-shadow: var(--shadow);
+    z-index: 35;
+    font-size: 11.5px; color: var(--text-muted);
+  }
+  .hud-bottom button {
+    background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+    border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .hud-bottom button:hover { border-color: var(--sys); color: var(--sys); }
+  .hud-sep { width: 1px; height: 18px; background: var(--border-strong); }
+
+  .scenario-banner {
+    position: fixed;
+    left: 16px; top: 112px;
+    background: var(--bg-elev);
+    border: 1px solid var(--ai);
+    border-radius: 10px;
+    padding: 8px 13px;
+    box-shadow: var(--shadow);
+    z-index: 35;
+    font-size: 11.5px; color: var(--text);
+    display: none; align-items: center; gap: 10px;
+    max-width: 680px;
+  }
+  .scenario-banner.visible { display: flex; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">FQ</div>
+    <div>
+      <h1>Enterprise LIMS &amp; HITL AI Workflow Architecture</h1>
+      <p>Grounded in Lakshya QLIMS 5.0 (FQLAB) + Handwritten Intake/HITL Notes • ISO 17025 / NABL / FSSAI / KSPCB • Expandable to ISO 15189 / HL7 / FHIR</p>
+    </div>
+  </div>
+
+  <div class="legend-pills" id="filterBar">
+    <button class="pill active" data-filter="all">All Nodes (<span id="cnt-all">0</span>)</button>
+    <button class="pill" data-filter="system"><span class="dot sys"></span>Automated System (<span id="cnt-sys">0</span>)</button>
+    <button class="pill" data-filter="ai"><span class="dot ai"></span>AI Processing (<span id="cnt-ai">0</span>)</button>
+    <button class="pill" data-filter="hitl"><span class="dot hitl"></span>Human Approval Gate (<span id="cnt-hitl">0</span>)</button>
+  </div>
+
+  <div class="controls-right">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="searchInput" placeholder="Search FSSAI, GST, HL7, OOS..." />
+    </div>
+    <button class="btn" id="themeBtn" title="Toggle Light/Dark Mode">☀ Light</button>
+  </div>
+</header>
+
+<div class="subbar">
+  <div class="subbar-group" id="scenarioBar">
+    <span class="subbar-label">Trace Scenario:</span>
+    <button class="scenario-btn active" data-scenario="none">Full Lifecycle</button>
+    <button class="scenario-btn" data-scenario="happy">Happy Path (FSSAI Bakery)</button>
+    <button class="scenario-btn" data-scenario="new_item">New Client + Unmapped Item (H1→H2 + 3d)</button>
+    <button class="scenario-btn" data-scenario="oos">OOS / Critical Value Escalation (H4→H7)</button>
+    <button class="scenario-btn" data-scenario="clinical">Medical Branch (HL7/ASTM/FHIR)</button>
+  </div>
+  <div class="subbar-group" id="stageJumpBar">
+    <span class="subbar-label">Jump:</span>
+  </div>
+</div>
+
+<main class="workspace" id="workspace">
+  <div class="canvas-viewport" id="viewport">
+    <div id="stages-layer"></div>
+    <svg id="edges-layer" width="2860" height="880"></svg>
+    <div id="nodes-layer"></div>
+  </div>
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+
+<aside class="drawer" id="drawer" aria-label="Node Detail Inspector">
+  <div class="drawer-head">
+    <div>
+      <div id="d-badges" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;"></div>
+      <h2 id="d-title" style="font-size:16px;font-weight:700;line-height:1.25;"></h2>
+    </div>
+    <button class="drawer-close" id="drawerClose" title="Close">&times;</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="hud-bottom">
+  <button id="zoomOut" title="Zoom Out">−</button>
+  <span id="zoomPct" style="min-width:42px;text-align:center;font-family:var(--mono);font-weight:700;">85%</span>
+  <button id="zoomIn" title="Zoom In">+</button>
+  <button id="zoomFit" title="Fit All">Fit View</button>
+  <div class="hud-sep"></div>
+  <span>Drag canvas to pan • Scroll to zoom • Click any node for architecture spec</span>
+</div>
+
+<div class="scenario-banner" id="scenarioBanner">
+  <span id="scenarioText"></span>
+  <button class="btn" id="clearScenario" style="padding:4px 8px;">Reset</button>
+</div>
+
+<script>
+(function () {
+  const STAGES = [
+    { id: "S0", code: "STAGE 0", title: "Omnichannel Intake & Verification", when: "T+0s • Inbound Inquiry", x: 24, w: 280 },
+    { id: "S1", code: "STAGE 1", title: "Regulatory Map & Quotation", when: "T+1m • 3-Day Follow-Up", x: 326, w: 300 },
+    { id: "S2", code: "STAGE 2", title: "Sampling & Accessioning", when: "On PO / Sample Arrival", x: 648, w: 290 },
+    { id: "S3", code: "STAGE 3", title: "Prep & Worklist Routing", when: "On Sample.Accepted", x: 960, w: 280 },
+    { id: "S4", code: "STAGE 4", title: "Analytical Testing & Edge GW", when: "Within Min Days SLA", x: 1262, w: 285 },
+    { id: "S5", code: "STAGE 5", title: "QC, Delta-Check & OOS AI", when: "< 2s Post-Acquisition", x: 1569, w: 285 },
+    { id: "S6", code: "STAGE 6", title: "Technical Review & Sign-Off", when: "4h Routine / 30m Panic", x: 1876, w: 285 },
+    { id: "S7", code: "STAGE 7", title: "CoA Report & Delivery", when: "< 15s Post-Signature", x: 2183, w: 280 },
+    { id: "S8", code: "STAGE 8", title: "GST Billing, Archive & Disposal", when: "Release + 30–90d Ret.", x: 2485, w: 285 }
+  ];
+
+  const NODES = [
+    // STAGE 0
+    {
+      id: "N01", stage: "S0", type: "system", code: "SYS-01",
+      title: "Omnichannel Ingest Gateway",
+      sub: "WhatsApp Cloud API, Email (Brevo/SMTP), Web Portal & Walk-in capture into unified Chat + DB Dashboard.",
+      x: 46, y: 100, sla: "< 2s", actor: "Customer / Gateway",
+      where: "Cloud API Gateway + Unified Dashboard",
+      when: "Triggered on inbound WhatsApp message, voice note, email, or walk-in TRF.",
+      inputs: ["WhatsApp message/media/voice", "Email + attachments", "Client phone/email/name"],
+      outputs: ["inquiry.message.received event", "Immutable conversation_id", "Live Dashboard stream"],
+      tech: ["WhatsApp Business API", "Kafka / NATS JetStream", "Redis session store", "TLS 1.3"],
+      evidence: "Handwritten Note 2 ('Chat + Database Dashboard', 'Email / WhatsApp') & Note 3 ('Start → Name, Phone, Email')."
+    },
+    {
+      id: "N02", stage: "S0", type: "ai", code: "AI-01",
+      title: "Conversational Intake & Entity AI",
+      sub: "Extracts Name, Phone, Email, GSTIN, Business Type (Medical/Bakery), Product & Reason across EN/ML/HI.",
+      x: 46, y: 285, sla: "τ ≥ 0.90", actor: "Intake AI Agent",
+      where: "AI Orchestrator (LangGraph / Temporal) behind Pricing Firewall",
+      when: "Runs on every inbound turn until intake slots are complete.",
+      inputs: ["Raw chat transcript / ASR voice transcript", "Customer Master lookup API", "GSTN verification response"],
+      outputs: ["Structured Lead JSON", "Existing customer match (Yes/No)", "Confidence score c ∈ [0,1]"],
+      aiSpec: {
+        model: "Gemini 2.5 Flash/Pro (tool-calling) + Whisper/Chirp ASR",
+        thresholds: "Auto-match ≥ 0.90 | Pre-filled review 0.70–0.89 | Human takeover < 0.70",
+        guardrail: "Pricing Firewall: Zero read access to rates, margins, or discount tables. Phone/GSTIN verified deterministically."
+      },
+      evidence: "Handwritten Note 3 ('Start → Name/Phone/Email → Yes/No Existing') & Note 1 ('Business Type → Medical / Bakery')."
+    },
+    {
+      id: "N03", stage: "S0", type: "hitl", code: "GATE H1",
+      title: "New Customer & Credit Onboarding",
+      sub: "Mandatory human guidance & GSTIN/state-code validation for new clients before formal quote issuance.",
+      x: 46, y: 495, sla: "SLA 15m", actor: "Front-Desk / CRM Coord.",
+      where: "Operator Dashboard — HITL Queue (H1)",
+      when: "Triggered when Customer = New, GSTIN unverified, or credit terms requested.",
+      inputs: ["AI-extracted prospect card", "GSTN API response", "Conversation transcript"],
+      outputs: ["Approved Customer Code", "GST state code (Intra vs Inter-state)", "Onboarding audit record"],
+      hitlSpec: {
+        role: "Front-Desk Coordinator (Escalates to Branch Sales Lead at 30m)",
+        compliance: "ISO/IEC 17025 §7.1 Contract Review & Indian GST Compliance",
+        action: "Verifies entity, sets CGST+SGST vs IGST tax profile, adds customer cleanly (eliminating manual QLIMS typos)."
+      },
+      evidence: "Handwritten Note 2 ('Customer Verification → New → want add manually → (H) Guidance')."
+    },
+
+    // STAGE 1
+    {
+      id: "N04", stage: "S1", type: "ai", code: "AI-02",
+      title: "Regulatory & Historical RAG Recommender",
+      sub: "Maps Product → FSSAI (Standard) vs Non-FSSAI/BIS/KSPCB; retrieves 'How Handled Previously' → Standard / Suggestion / Basic tiers.",
+      x: 358, y: 100, sla: "τ ≥ 0.92", actor: "RAG Scoping AI",
+      where: "PostgreSQL pgvector + BM25 Hybrid Search + Cross-Encoder",
+      when: "Immediately after Customer Verification & Product extraction.",
+      inputs: ["Business Type + Product + Test Reason", "Canonical Product/Parameter MDM", "Historical approved quotations (vector index)"],
+      outputs: ["Regulatory track (FSSAI / BIS / KSPCB)", "3 tiered bundles: [Standard], [Suggestion], [Basic]", "Previously Defined vs No Defined Service flag"],
+      aiSpec: {
+        model: "pgvector HNSW embeddings + BM25 + Cross-Encoder Reranker + Constrained JSON LLM",
+        thresholds: "Auto-propose ≥ 0.92 | Coordinator review 0.75–0.91 | Unmapped/New Item → mandatory H2",
+        guardrail: "Strict parameter_id foreign-key validation — AI cannot hallucinate parameters or modify canonical test fees."
+      },
+      evidence: "Note 1 ('FSSAI Standard vs Non-FSSAI → Previously defined vs No defined service'), Note 2 ('How handle previously'), Note 3 ('[Standard] [Suggestion] [Basic]')."
+    },
+    {
+      id: "N05", stage: "S1", type: "hitl", code: "GATE H2",
+      title: "New Item & Regulatory Scope Approval",
+      sub: "Reviews 'No Defined Service' / 'New Items' (ask elements → fix), verifies NABL scope, Min Wt, Min Days & fee.",
+      x: 358, y: 315, sla: "SLA 2h", actor: "Technical Coordinator",
+      where: "Operator Dashboard — HITL Queue (H2)",
+      when: "Triggered on unmapped product, new analyte request, low RAG confidence (< 0.92), or custom pricing.",
+      inputs: ["Client 'ask elements' clarification thread", "AI closest catalog matches", "NABL Scope of Accreditation table"],
+      outputs: ["Approved parameter mapping & Fee", "Min Wt (e.g. 100 GM) & Min Days (e.g. 3d)", "Optional Master Catalog promotion"],
+      hitlSpec: {
+        role: "Technical Coordinator / Lab Manager (Escalates to Technical Manager at 4h)",
+        compliance: "ISO/IEC 17025 §7.1.1 Capability & Resource Review",
+        action: "Confirms lab can perform test, sets pricing & TAT, and prevents duplicate master entries like QLIMS's duplicate Acid Insoluble Ash."
+      },
+      evidence: "Note 2 ('Quotation → New items → ask elements → fix → (H)') & QLIMS Products Tab ('Min Days: 3, Min Wt: 100 GM, Std Fee: 440')."
+    },
+    {
+      id: "N06", stage: "S1", type: "system", code: "SYS-02",
+      title: "Deterministic Pricing, GST & Quote PDF",
+      sub: "Computes Std Fees, Sampling & Travelling Expense, SGST 9%+CGST 9% / IGST 18%, Round Off; stores immutable RefNo & dispatches.",
+      x: 358, y: 515, sla: "< 5s", actor: "Quotation Engine",
+      where: "Pricing/Tax Microservice + PDF Renderer + QLIMS Sync Bridge",
+      when: "Upon scope confirmation (AI Band A or H2 approval).",
+      inputs: ["Canonical parameter_ids", "Effective-dated tax_rules (KFC 1% retired)", "Sampling By & Location sundries", "Quotation Report Format template"],
+      outputs: ["Immutable quotation_version (FQLAB/xxxx/26-v1)", "Signed PDF sent via WhatsApp/Email", "quotation.sent Kafka event"],
+      tech: ["PostgreSQL immutable versions", "Effective-dated GST engine", "Strangler-Fig QLIMS 5.0 Bridge", "WhatsApp/Email dispatch"],
+      evidence: "QLIMS Bill Sundries Tab (Discount, Sampling & travelling expense, SGST 9%, CGST 9%, IGST 18%, Round Off) & Note 2 ('Is Quotation stored? ✓')."
+    },
+    {
+      id: "N07", stage: "S1", type: "system", code: "SYS-03",
+      title: "3-Day Automated Follow-Up Timer",
+      sub: "Durable Temporal workflow sends contextual WhatsApp/Email nudge at T+72h if quote is unaccepted; cancels on PO/Sample.",
+      x: 358, y: 690, sla: "T+72h", actor: "Temporal Scheduler",
+      where: "Temporal.io Durable Workflow Engine",
+      when: "Started on quotation.sent; auto-cancelled on quotation.accepted or sample.received.",
+      inputs: ["quotation_id, version_no, contact channel prefs", "Opt-in marketing consent status"],
+      outputs: ["WhatsApp/Email follow-up message", "Day-6 Sales Coordinator alert if still pending"],
+      tech: ["Temporal durable sleep(72h)", "Meta-approved WhatsApp templates", "Consent guard"],
+      evidence: "Handwritten Note 2 ('3 day follow up' bracket directly tied to Quotation + Chat Dashboard)."
+    },
+
+    // STAGE 2
+    {
+      id: "N08", stage: "S2", type: "system", code: "SYS-04",
+      title: "Field Sampling & Chain-of-Custody App",
+      sub: "Offline-first mobile app for Lab Field Samplers (water/KSPCB/effluent) logging GPS, temp, photos & travelling expense.",
+      x: 674, y: 100, sla: "Offline-1st", actor: "Field Sampler",
+      where: "Mobile Field App (PWA/Android) + Receiving Bay",
+      when: "Triggered when Quotation 'Sampling By = Lab' or client submits courier/walk-in sample.",
+      inputs: ["Work Order & sampling location", "GPS coordinates, ambient/cooler temp", "Tamper-evident seal barcode & site photos"],
+      outputs: ["Digital Chain-of-Custody (CoC)", "Actual Sampling & Travelling Expense for billing"],
+      tech: ["Offline SQLite sync", "GPS + EXIF timestamp lock", "Photo upload to WORM S3"],
+      evidence: "QLIMS Quotation Details ('Sampling By', 'Delivery Mode', 'Location'), Bill Sundries ('Sampling and travelling expense') & KSPCB desk note."
+    },
+    {
+      id: "N09", stage: "S2", type: "ai", code: "AI-03",
+      title: "TRF & Sample Label OCR / VLM AI",
+      sub: "Extracts handwritten TRFs, batch codes, mfg/exp dates & container labels with bounding-box confidence scores.",
+      x: 674, y: 295, sla: "τ ≥ 0.95", actor: "Document Vision AI",
+      where: "Receiving Bay Scanner / Camera → Multimodal VLM Pipeline",
+      when: "Upon physical sample arrival & TRF/label capture.",
+      inputs: ["Scanned TRF PDF/image", "Sample pouch/bottle label photo", "Linked Quotation JSON"],
+      outputs: ["Structured Accession payload", "Field-level confidence scores + bounding boxes", "Quote-vs-TRF discrepancy flags"],
+      aiSpec: {
+        model: "Gemini Multimodal VLM + PaddleOCR-VL Layout Parser",
+        thresholds: "Typed ≥ 0.95 auto-fill | 0.80–0.94 highlighted review | < 0.80 or mismatch → H3/H5",
+        guardrail: "Cross-verifies physical weight from RS-232 receiving scale against Σ(Min Wt) from Quotation."
+      },
+      evidence: "Eliminates manual re-keying of physical sample details & checks QLIMS 'Product Weight' vs 'Min Wt (100 GM)'."
+    },
+    {
+      id: "N10", stage: "S2", type: "hitl", code: "GATE H3",
+      title: "Sample Acceptance / Deviation Gate",
+      sub: "Resolves insufficient weight (< Min Wt), broken seal, cold-chain excursion, or TRF mismatch with client disclaimer or rejection.",
+      x: 674, y: 495, sla: "SLA 30m", actor: "Sample Custodian",
+      where: "Receiving Bay Terminal — HITL Queue (H3)",
+      when: "Triggered when Weight < Σ(Min Wt), temp out-of-range, damaged container, or OCR mismatch.",
+      inputs: ["Scale reading vs Min Wt", "Damage/seal photos", "OCR discrepancy diff"],
+      outputs: ["Conditional Acceptance + Deviation Disclaimer", "OR Formal Sample Rejection Notice to Client"],
+      hitlSpec: {
+        role: "Sample Custodian (+ Client written consent via WhatsApp/Email for deviation)",
+        compliance: "ISO/IEC 17025 §7.4.3 Handling of Test Items & Deviations",
+        action: "Records mandatory disclaimer that auto-prints onto final CoA ('Tested as received — sample qty below 100 GM')."
+      },
+      evidence: "QLIMS Products Grid enforces 'Min Wt: 100 GM' per parameter (e.g. Acid Insoluble Ash)."
+    },
+    {
+      id: "N11", stage: "S2", type: "system", code: "SYS-05",
+      title: "QR/Barcode Accessioning & CoC Lock",
+      sub: "Mints immutable Accession ID (ACC-2026-xxxx), prints ZPL chemical-resistant barcode labels & emits sample.accessioned.",
+      x: 674, y: 685, sla: "< 3s", actor: "Accessioning Service",
+      where: "Sample Receiving Bay + Zebra ZPL Printer via Edge GW",
+      when: "Upon sample acceptance (clean pass or H3 conditional clearance).",
+      inputs: ["Verified Work Order + Sample metadata", "Discipline split rules"],
+      outputs: ["Unique sample_id & ZPL QR labels", "sample.accessioned Kafka event", "Client WhatsApp receipt notification"],
+      tech: ["Branch-scoped sequence generator", "ZPL thermal print queue", "Transactional Outbox"],
+      evidence: "Replaces manual QLIMS Ref No tracking with end-to-end barcode chain-of-custody."
+    },
+
+    // STAGE 3
+    {
+      id: "N12", stage: "S3", type: "system", code: "SYS-06",
+      title: "Aliquoting & Discipline Splitting",
+      sub: "Splits parent sample into child aliquots (Wet Chem, GC/LC-MS, ICP-OES, Micro, Ayurvedic) + reserve retention portion.",
+      x: 982, y: 145, sla: "< 2h", actor: "Prep Technician",
+      where: "Sample Preparation Room + LIMS Prep ELN",
+      when: "Immediately on sample.accessioned.",
+      inputs: ["Parent sample_id", "Parameter Group discipline mapping", "Retention policy matrix"],
+      outputs: ["Child aliquot barcodes", "Reserve sample vault location", "Homogenization/prep log"],
+      tech: ["Parent-child aliquot lineage tree", "Refrigerated/ambient storage slot tracker"],
+      evidence: "QLIMS Parameter Grid maps each parameter to a Lab Unit & Parameter Group requiring distinct sample prep."
+    },
+    {
+      id: "N13", stage: "S3", type: "ai", code: "AI-05",
+      title: "Intelligent Worklist & TAT Optimizer",
+      sub: "Assigns aliquots to NABL-competent analysts & calibrated instruments using Min Days deadlines & batch grouping.",
+      x: 982, y: 365, sla: "< 5s", actor: "Scheduling AI",
+      where: "LIMS Routing & Scheduling Engine",
+      when: "Upon aliquot creation or instrument status change.",
+      inputs: ["Min Days SLA (e.g. 3d)", "Analyst NABL competency matrix", "Instrument calibration expiry & queue depth"],
+      outputs: ["Prioritized bench worklists", "Instrument batch sequences (GC-MS/ICP-OES)", "At-risk SLA alerts"],
+      aiSpec: {
+        model: "OR-Tools Constraint Solver + LightGBM Cycle-Time Predictor",
+        thresholds: "Hard constraints 100% deterministic; ML ranks optimal batching order",
+        guardrail: "Blocks assignment to expired-calibration instruments (ISO 17025 §6.4) or uncertified analysts (§6.2). Fallback: FIFO by TAT."
+      },
+      evidence: "Optimizes QLIMS 'Min Days' commitments across multi-matrix food, water, and ayurvedic queues."
+    },
+    {
+      id: "N14", stage: "S3", type: "ai", code: "AI-07a",
+      title: "Predictive Reagent & CRM Inventory AI",
+      sub: "Forecasts solvent, column & Certified Reference Material (CRM) consumption from incoming quotes/worklists.",
+      x: 982, y: 585, sla: "14d Horizon", actor: "Inventory AI",
+      where: "Inventory & Metrology Forecasting Service",
+      when: "Triggered continuously by quotation.accepted & sample.accessioned.",
+      inputs: ["Confirmed parameter backlog", "Reagent BOM per SOP method", "Current lot expiry & lead times"],
+      outputs: ["14-day stockout / CRM expiry alerts", "Auto-drafted purchase requisitions"],
+      aiSpec: {
+        model: "Prophet / LightGBM Time-Series Forecaster",
+        thresholds: "Alert when P(stockout < 14d) > 0.75 or CRM expires within 10d",
+        guardrail: "Drafts PO recommendations only; Lab Procurement Officer approves actual vendor orders."
+      },
+      evidence: "Prevents TAT breaches on specialized analytes like 2-Chloro-Ethanol & Acesulfame K due to missing CRM standards."
+    },
+
+    // STAGE 4
+    {
+      id: "N15", stage: "S4", type: "system", code: "EDGE-GW",
+      title: "On-Prem Lab Edge Instrument Gateway",
+      sub: "Captures GC-MS/LC-MS/ICP-OES/HPLC (AnIML/ASM/CSV), RS-232 Balances, plus ASTM E1394 & HL7 v2 (Medical) with offline buffer.",
+      x: 1286, y: 155, sla: "Real-time", actor: "Edge Agent / Instruments",
+      where: "Lab LAN Docker Container (Go/Rust) + Local SQLite Buffer",
+      when: "Bi-directional worklist push + continuous instrument acquisition.",
+      inputs: ["Instrument raw files (Empower/Chromeleon/MassHunter)", "RS-232 scale/pH streams", "ASTM E1381/1394 & HL7 MLLP frames"],
+      outputs: ["Immutable raw_observations in PostgreSQL", "Raw chromatogram PDFs in WORM S3", "result.ingested event"],
+      tech: ["ASTM E1381/1394", "HL7 v2.5.1 MLLP", "OPC-UA / RS-232", "Allotrope ASM / AnIML", "mTLS + SQLite store-and-forward"],
+      evidence: "Unifies analytical food/water lab instrumentation with expandable clinical/medical branch analyzers."
+    },
+    {
+      id: "N16", stage: "S4", type: "system", code: "SYS-07",
+      title: "Deterministic Bench Calc & ELN Engine",
+      sub: "Executes versioned SOP formulas (e.g. Acid Insoluble Ash on Dry/Moisture-Free Basis, dilution factors) & logs CRM lot IDs.",
+      x: 1286, y: 395, sla: "< 500ms", actor: "Lab Analyst / ELN",
+      where: "Analytical Bench Tablets / Desktops + Calc Engine",
+      when: "Immediately on raw instrument reading or manual bench sheet capture.",
+      inputs: ["Crucible tare/gross weights, moisture %", "Dilution factor & instrument response", "Active SOP formula version"],
+      outputs: ["Calculated final parameter value + Lab Unit (%)", "Measurement Uncertainty (MU) estimate", "Full ALCOA+ lineage"],
+      tech: ["Sandboxed deterministic formula evaluator", "Version-locked SOP equations", "Zero LLM math"],
+      evidence: "Directly models QLIMS parameters: 'ACID INSOLUBLE ASH (ON DRY BASIS)' & '(ON MOISTURE FREE BASIS)' in '%'."
+    },
+    {
+      id: "N17", stage: "S4", type: "hitl", code: "GATE H5",
+      title: "Manual Entry / Low-Conf OCR Audit",
+      sub: "Four-eyes peer verification for non-interfaced bench tests, manual formula overrides, or low-confidence OCR (< 0.95).",
+      x: 1286, y: 615, sla: "SLA 2h", actor: "Peer Analyst / Supervisor",
+      where: "ELN Verification Queue (H5)",
+      when: "Triggered on any manual transcription, override, or AI extraction c < 0.95.",
+      inputs: ["Source bench photo / raw printout", "Entered value & reason_for_change", "Original analyst ID"],
+      outputs: ["Four-eyes verified flag (entered_by ≠ verified_by)", "ALCOA+ audit record"],
+      hitlSpec: {
+        role: "Peer Analyst or Section Supervisor (enforced DB constraint: verifier ≠ author)",
+        compliance: "21 CFR Part 11 / GLP ALCOA+ Data Integrity",
+        action: "Compares raw instrument printout side-by-side before releasing value to QC validation."
+      },
+      evidence: "Guarantees zero transcription errors for wet-chemistry titrations (e.g., Acidity as CaCO3) lacking serial ports."
+    },
+
+    // STAGE 5
+    {
+      id: "N18", stage: "S5", type: "system", code: "SYS-08",
+      title: "Deterministic QC & Statutory MRL Engine",
+      sub: "Runs Westgard/Shewhart QC rules, blank/spike recovery, FSSAI/BIS/KSPCB limit checks & ILAC-G8 MU guard-banding.",
+      x: 1592, y: 155, sla: "< 1s", actor: "Rules Engine",
+      where: "Validation Microservice + TimescaleDB QC Charts",
+      when: "Immediately on result.ingested (after H5 if manual).",
+      inputs: ["Calculated results + MU budget", "Batch QC blanks/spikes/CRM readings", "FSSAI / BIS / KSPCB / Clinical reference limits"],
+      outputs: ["PASS / MU_BOUNDARY / QC_FAIL / OOS_CRITICAL", "Levey-Jennings control chart point"],
+      tech: ["Deterministic rule tables", "ILAC-G8 decision rules", "TimescaleDB QC time-series"],
+      evidence: "Ensures statutory pass/fail & clinical panic checks are 100% deterministic with zero AI false-negatives."
+    },
+    {
+      id: "N19", stage: "S5", type: "ai", code: "AI-06",
+      title: "Delta-Check & Cross-Analyte Anomaly AI",
+      sub: "Detects subtle cross-parameter contradictions (e.g. AIA > Total Ash) & 5σ shifts vs client's historical batches.",
+      x: 1592, y: 380, sla: "Score > 0.80", actor: "Anomaly AI",
+      where: "Analytical QA Intelligence Service",
+      when: "Runs in parallel with Deterministic QC Engine on every completed aliquot.",
+      inputs: ["Full multi-parameter sample vector", "Same client + product historical results", "Instrument drift telemetry"],
+      outputs: ["Anomaly score ∈ [0,1] + SHAP feature explanation", "DELTA_WARNING flag if score > 0.80"],
+      aiSpec: {
+        model: "Isolation Forest + Robust Z-Score + Domain Plausibility Graph",
+        thresholds: "Score > 0.80 flags H4/H6 review | Cannot ever suppress a deterministic QC/OOS fail",
+        guardrail: "Zero false-negative policy: strictly additive safety layer; provides human-readable explanation of why result looks unusual."
+      },
+      evidence: "Catches subtle food matrix & clinical delta anomalies before reports reach clients or regulators."
+    },
+    {
+      id: "N20", stage: "S5", type: "hitl", code: "GATE H4", critical: true,
+      title: "Critical / Panic / OOS Escalation Gate",
+      sub: "MANDATORY HOLD on FSSAI/KSPCB safety exceedance (e.g. 2-Chloro-Ethanol), clinical panic value, or QC failure.",
+      x: 1592, y: 605, sla: "SLA 15–30m", actor: "QA Officer + Section Head",
+      where: "High-Priority Alert Workbench + SMS/Pager (H4)",
+      when: "Immediately on OOS_CRITICAL, Clinical Panic, or Anomaly > 0.80.",
+      inputs: ["Raw chromatogram/spectrum", "QC blank/spike chart", "AI delta-check attribution"],
+      outputs: ["Authorized Retest on reserve aliquot", "OR Confirmed OOS + Verbal Client/Physician Readback Log"],
+      hitlSpec: {
+        role: "QA/QC Officer & Section Head (SMS/Phone escalation at 15m for Panic/Recall risk)",
+        compliance: "ISO/IEC 17025 §7.10 Nonconforming Work & ISO 15189 §7.3.7 Critical Results",
+        action: "Blocks report release until root-cause investigation & duplicate confirmation complete."
+      },
+      evidence: "Protects public health on hazardous contaminants (2-Chloro-Ethanol, heavy metals, pathogens) & clinical critical values."
+    },
+
+    // STAGE 6
+    {
+      id: "N21", stage: "S6", type: "ai", code: "AI-07b",
+      title: "Draft CoA & Compliance Narrative AI",
+      sub: "Synthesizes plain-language compliance summary, non-conformance explanation & decision-rule notes from verified JSON.",
+      x: 1900, y: 145, sla: "DRAFT ONLY", actor: "Report Draft AI",
+      where: "Constrained Narrative Synthesizer",
+      when: "Triggered once all batch parameters clear Stage 5.",
+      inputs: ["Verified numeric Results JSON", "FSSAI/BIS specification clauses", "Deviation disclaimers (if H3 triggered)"],
+      outputs: ["DRAFT — UNVERIFIED interpretive summary", "Citation links to verified result rows"],
+      aiSpec: {
+        model: "Constrained Schema-Grounded LLM (zero free-form number generation)",
+        thresholds: "100% of generated drafts require human review at H7 (never auto-published)",
+        guardrail: "Deterministic token verifier confirms every numeric value in prose matches DB results byte-for-byte."
+      },
+      evidence: "Accelerates Authorized Signatory review while preserving strict ISO 17025 accuracy."
+    },
+    {
+      id: "N22", stage: "S6", type: "hitl", code: "GATE H6",
+      title: "Technical & Quality Manager Review",
+      sub: "Audits retest trails, MU boundary results, dilution overrides & calibration traceability prior to final release.",
+      x: 1900, y: 365, sla: "SLA 4h", actor: "Section Head / QM",
+      where: "Exception-First Review Workbench (H6)",
+      when: "Triggered if batch had any retest, MU boundary, OOS disposition, or subcontracted test.",
+      inputs: ["Complete audit trail + chromatograms", "H4/H5 disposition logs", "Instrument calibration certificates"],
+      outputs: ["Technical Review Approval", "Queued for Authorized Signatory (H7)"],
+      hitlSpec: {
+        role: "Section Head / Quality Manager",
+        compliance: "ISO/IEC 17025 §7.7 & §7.8.6 Validity of Results & Conformity Statements",
+        action: "Verifies full traceability chain so final signatory reviews clean, audit-ready dossiers."
+      },
+      evidence: "Enforces separation of duties between bench execution, QA review, and final authority."
+    },
+    {
+      id: "N23", stage: "S6", type: "hitl", code: "GATE H7", critical: true,
+      title: "Authorized Signatory / Pathologist Sign-Off",
+      sub: "100% MANDATORY final release with MFA + PKI/DSC Digital Signature; mints NABL ULR & locks report immutably.",
+      x: 1900, y: 590, sla: "4h / 1h STAT", actor: "NABL Signatory / MD",
+      where: "Signatory Workbench + PKI / eSign HSM (H7)",
+      when: "Mandatory for every official Test Report / CoA / DiagnosticReport.",
+      inputs: ["Complete verified dossier", "AI draft summary", "Signatory discipline scope matrix"],
+      outputs: ["Cryptographically signed TestReport", "Official NABL ULR (TC-XXXX...F)", "report.signed Kafka event"],
+      hitlSpec: {
+        role: "NABL Authorized Signatory (discipline-scoped) or MD Pathologist (Medical branch)",
+        compliance: "ISO/IEC 17025 §7.8.1.2, NABL 133, ISO 15189 §7.4.1, 21 CFR Part 11",
+        action: "Hard architectural lock: AI and system accounts are cryptographically incapable of minting a signed report or ULR."
+      },
+      evidence: "Core accreditation requirement across Food, Water, Ayurvedic, Environmental & Clinical branches."
+    },
+
+    // STAGE 7
+    {
+      id: "N24", stage: "S7", type: "system", code: "SYS-09",
+      title: "NABL CoA PDF & QR Seal Renderer",
+      sub: "Renders branded PDF segregating NABL-accredited vs non-accredited parameters with tamper-evident public verification QR.",
+      x: 2205, y: 205, sla: "< 10s", actor: "Document Engine",
+      where: "Headless PDF Renderer + WORM Object Storage",
+      when: "Immediately on report.signed event.",
+      inputs: ["Locked TestReport snapshot + PKI sig", "Branch letterhead & NABL logo rules", "Public verification URL hash"],
+      outputs: ["Tamper-evident PDF CoA in WORM S3", "Public QR verification endpoint"],
+      tech: ["Deterministic HTML/SVG→PDF", "PAdES PKI embedded signature", "S3 Object Lock (WORM)"],
+      evidence: "Upgrades QLIMS static report templates to NABL-133 compliant, anti-forgery QR-verified certificates."
+    },
+    {
+      id: "N25", stage: "S7", type: "system", code: "SYS-10",
+      title: "Multi-Channel Delivery & FHIR/Reg Sync",
+      sub: "Delivers CoA via Portal, Email & WhatsApp (respecting credit gate); pushes FHIR DiagnosticReport / HL7 ORU / FSSAI XML.",
+      x: 2205, y: 465, sla: "< 15s", actor: "Notification & Interop Hub",
+      where: "Notification Service + FHIR R4 / Regulatory Adapters",
+      when: "Immediately on PDF generation & billing clearance.",
+      inputs: ["Signed PDF URI + structured JSON", "Client delivery & consent preferences", "Credit-hold status"],
+      outputs: ["WhatsApp/Email delivery & read receipts", "FHIR R4 DiagnosticReport / HL7 ORU^R01", "HMAC-signed client webhook"],
+      tech: ["HL7 FHIR R4", "HL7 v2 ORU^R01", "FSSAI INFoLNET / KSPCB XML", "HMAC-SHA256 Webhooks + DLQ"],
+      evidence: "Closes the omnichannel loop back to the exact WhatsApp/Email thread where the client first inquired."
+    },
+
+    // STAGE 8
+    {
+      id: "N26", stage: "S8", type: "system", code: "SYS-11",
+      title: "GST e-Invoicing & ERP Reconciliation",
+      sub: "Reconciles Quote vs Actual tests + Sampling/Travelling Expense; applies CGST/SGST or IGST; mints GSTN IRN & syncs Tally.",
+      x: 2508, y: 155, sla: "< 30s", actor: "Billing Engine",
+      where: "Billing Service + GSTN IRP + Tally/Zoho ERP Sync",
+      when: "Triggered on report.signed (or pre-release for COD clients).",
+      inputs: ["Finalized Work Order + actual sundries", "Customer GSTIN & state code", "Effective-dated tax_rules"],
+      outputs: ["GST Tax Invoice + IRN QR", "Tally/ERP accounting voucher", "Payment link (UPI/NEFT)"],
+      tech: ["GSTN IRP API", "Effective-dated tax engine (KFC 1% disabled)", "Idempotent Tally XML/API sync"],
+      evidence: "Modernizes QLIMS Bill Sundries ('SGST 9%', 'CGST 9%', 'IGST 18%', 'Sampling & travelling expense', 'Round Off')."
+    },
+    {
+      id: "N27", stage: "S8", type: "hitl", code: "GATE H8",
+      title: "Credit Hold & Billing Exception Gate",
+      sub: "Approves discounts > 10%, scope variances > 15%, credit-limit breaches, or credit notes (never blocks critical safety alerts).",
+      x: 2508, y: 390, sla: "SLA 2h", actor: "Accounts / Branch Head",
+      where: "Finance Approval Queue (H8)",
+      when: "Triggered on commercial exception or overdue credit balance.",
+      inputs: ["Quote vs Actual variance diff", "Customer aging ledger", "Sales discount request"],
+      outputs: ["Approved override OR Download Payment Hold", "Audit-logged credit note"],
+      hitlSpec: {
+        role: "Accounts Manager / Branch Head",
+        compliance: "Commercial Governance & GST Audit Trail",
+        action: "Controls PDF download release for overdue accounts while strictly allowing verbal critical health/safety alerts."
+      },
+      evidence: "Governs QLIMS 'Discount' and 'Other Charges' fields with auditable RBAC limits."
+    },
+    {
+      id: "N28", stage: "S8", type: "system", code: "SYS-12",
+      title: "WORM Archiving & Sample Disposal",
+      sub: "Locks raw data, quotes & CoAs for 5–10 yrs (SHA-256 hash chain); runs Temporal 30–90d retention timer for bio/chem disposal.",
+      x: 2508, y: 615, sla: "5–10 Yr WORM", actor: "Archive & Vault Service",
+      where: "S3 Object Lock + Hash-Chained Audit DB + Sample Vault",
+      when: "Continuous archival on close; disposal task at T+30/60/90d.",
+      inputs: ["Signed CoA + raw chromatograms + audit hashes", "Matrix retention schedule (perishable vs dry)"],
+      outputs: ["Tamper-evident 5–10 yr WORM archive", "Sample Disposal Worklist & Disposal Certificate"],
+      tech: ["AWS/Cloud S3 Object Lock", "SHA-256 hash-chained audit_log", "Temporal retention workflows"],
+      evidence: "Fulfills ISO/IEC 17025 §7.5/§8.4, GLP, HIPAA & DPDP retention mandates."
+    }
+  ];
+
+  const EDGES = [
+    // S0 -> S1
+    { from: "N01", to: "N02", type: "flow", label: "" },
+    { from: "N02", to: "N03", type: "hitl-gate", label: "New / c<0.70" },
+    { from: "N02", to: "N04", type: "flow", label: "Existing" },
+    { from: "N03", to: "N04", type: "hitl-gate", label: "Approved" },
+
+    // S1 internal & loops
+    { from: "N04", to: "N05", type: "hitl-gate", label: "New Item / c<0.92" },
+    { from: "N04", to: "N06", type: "flow", label: "Defined ≥0.92" },
+    { from: "N05", to: "N06", type: "hitl-gate", label: "Fixed & Scoped" },
+    { from: "N05", to: "N01", type: "ai-loop", label: "Ask Elements (WA/Email)", bend: -58 },
+    { from: "N06", to: "N07", type: "timer-loop", label: "Start 72h Timer" },
+    { from: "N07", to: "N01", type: "timer-loop", label: "3-Day Nudge", bend: 46 },
+
+    // S1 -> S2
+    { from: "N06", to: "N08", type: "flow", label: "PO / Lab Sampling" },
+    { from: "N06", to: "N09", type: "flow", label: "PO / Drop-Off" },
+    { from: "N08", to: "N09", type: "flow", label: "CoC" },
+    { from: "N09", to: "N10", type: "hitl-gate", label: "Wt<Min / Mismatch" },
+    { from: "N09", to: "N11", type: "flow", label: "Pass ≥0.95" },
+    { from: "N10", to: "N11", type: "hitl-gate", label: "Deviation OK" },
+
+    // S2 -> S3
+    { from: "N11", to: "N12", type: "flow", label: "sample.accessioned" },
+    { from: "N12", to: "N13", type: "flow", label: "Aliquots" },
+    { from: "N11", to: "N14", type: "ai-loop", label: "Demand Signal", bend: 24 },
+
+    // S3 -> S4
+    { from: "N13", to: "N15", type: "flow", label: "Worklist Push" },
+    { from: "N15", to: "N16", type: "flow", label: "Raw Data" },
+    { from: "N16", to: "N17", type: "hitl-gate", label: "Manual / c<0.95" },
+
+    // S4 -> S5
+    { from: "N16", to: "N18", type: "flow", label: "Auto Calc" },
+    { from: "N17", to: "N18", type: "hitl-gate", label: "4-Eyes OK" },
+    { from: "N18", to: "N19", type: "flow", label: "Batch Vector" },
+    { from: "N18", to: "N20", type: "crit-gate", label: "OOS / Panic", bend: 32 },
+    { from: "N19", to: "N20", type: "crit-gate", label: "Anomaly >0.80" },
+    { from: "N20", to: "N12", type: "crit-gate", label: "Retest Reserve Aliquot", bend: 62 },
+
+    // S5 -> S6
+    { from: "N19", to: "N21", type: "flow", label: "Clean Pass" },
+    { from: "N20", to: "N22", type: "hitl-gate", label: "OOS Resolved" },
+    { from: "N21", to: "N22", type: "flow", label: "If Exception" },
+    { from: "N21", to: "N23", type: "flow", label: "Routine Draft" },
+    { from: "N22", to: "N23", type: "hitl-gate", label: "QM Cleared" },
+
+    // S6 -> S7
+    { from: "N23", to: "N24", type: "flow", label: "report.signed + ULR" },
+    { from: "N24", to: "N25", type: "flow", label: "Signed PDF" },
+
+    // S7 -> S8
+    { from: "N25", to: "N26", type: "flow", label: "Finalize Bill" },
+    { from: "N26", to: "N27", type: "hitl-gate", label: "Credit / Disc >10%" },
+    { from: "N27", to: "N25", type: "hitl-gate", label: "Release Hold", bend: -36 },
+    { from: "N26", to: "N28", type: "flow", label: "Archive & Ret." }
+  ];
+
+  const SCENARIOS = {
+    none: { label: "", nodes: null },
+    happy: {
+      label: "Happy Path (Existing Bakery Client → Standard FSSAI Package → Clean Instrument Run → PKI Sign-Off → WhatsApp CoA & GST Invoice)",
+      nodes: ["N01", "N02", "N04", "N06", "N09", "N11", "N12", "N13", "N15", "N16", "N18", "N19", "N21", "N23", "N24", "N25", "N26", "N28"]
+    },
+    new_item: {
+      label: "New Prospect + Unmapped Analyte: Triggers H1 Onboarding → AI-02 misses catalog → H2 Technical Coordinator asks elements via WA/Email → Fixed Quote → 3-Day Temporal Follow-Up",
+      nodes: ["N01", "N02", "N03", "N04", "N05", "N06", "N07"]
+    },
+    oos: {
+      label: "OOS / Critical Safety Alert (e.g., 2-Chloro-Ethanol exceedance): Deterministic MRL + AI Anomaly → Mandatory H4 Hold → Reserve Aliquot Retest → H6 QM Audit → H7 PKI Sign-Off",
+      nodes: ["N15", "N16", "N18", "N19", "N20", "N12", "N22", "N23", "N24", "N25"]
+    },
+    clinical: {
+      label: "Expandable Medical / Clinical Vertical (ISO 15189 / HIPAA): ASTM E1394 & HL7 v2 Analyzer Ingestion → Panic Check H4 → MD Pathologist Sign-Off H7 → HL7 FHIR R4 DiagnosticReport Push",
+      nodes: ["N01", "N02", "N09", "N11", "N13", "N15", "N18", "N20", "N23", "N24", "N25", "N28"]
+    }
+  };
+
+  const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+  const NODE_W = 236;
+  const NODE_H = 128;
+
+  // Counters
+  document.getElementById("cnt-all").textContent = NODES.length;
+  document.getElementById("cnt-sys").textContent = NODES.filter(n => n.type === "system").length;
+  document.getElementById("cnt-ai").textContent = NODES.filter(n => n.type === "ai").length;
+  document.getElementById("cnt-hitl").textContent = NODES.filter(n => n.type === "hitl").length;
+
+  // Render Stages
+  const stagesLayer = document.getElementById("stages-layer");
+  const stageJumpBar = document.getElementById("stageJumpBar");
+  STAGES.forEach(st => {
+    const band = document.createElement("div");
+    band.className = "stage-band";
+    band.style.left = st.x + "px";
+    band.style.width = st.w + "px";
+    band.innerHTML = `<div class="stage-header">
+      <span class="stage-code">${st.code}</span>
+      <span class="stage-title">${st.title}</span>
+      <span class="stage-when">${st.when}</span>
+    </div>`;
+    stagesLayer.appendChild(band);
+
+    const jbtn = document.createElement("button");
+    jbtn.className = "stage-btn";
+    jbtn.textContent = st.id;
+    jbtn.title = `${st.code}: ${st.title}`;
+    jbtn.addEventListener("click", () => focusStage(st));
+    stageJumpBar.appendChild(jbtn);
+  });
+
+  // Render Nodes FIRST so we can measure exact rendered height for pixel-perfect SVG connectors
+  const nodesLayer = document.getElementById("nodes-layer");
+  const nodeEls = {};
+  const nodeRects = {};
+  const typeLabel = { system: "Automated System", ai: "AI Processing", hitl: "Human Approval" };
+
+  // Give slightly more vertical breathing room for 4-node columns (S1 & S2)
+  const yOverrides = { N04: 96, N05: 300, N06: 510, N07: 716, N08: 96, N09: 300, N10: 510, N11: 716 };
+
+  NODES.forEach(n => {
+    if (yOverrides[n.id]) n.y = yOverrides[n.id];
+    const el = document.createElement("div");
+    el.className = `node ${n.type}${n.critical ? " critical" : ""}`;
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    el.dataset.id = n.id;
+    el.innerHTML = `
+      <div class="node-top">
+        <span class="badge ${n.type}${n.critical ? " critical" : ""}">${n.critical ? "MANDATORY " : ""}${typeLabel[n.type]}</span>
+        <span class="node-code">${n.code}</span>
+      </div>
+      <div class="node-title">${n.title}</div>
+      <div class="node-sub">${n.sub}</div>
+      <div class="node-meta">
+        <span>${n.actor}</span>
+        <span class="sla-tag">${n.sla}</span>
+      </div>
+    `;
+    el.addEventListener("mouseenter", ev => onNodeHover(n, ev));
+    el.addEventListener("mousemove", ev => moveTooltip(ev));
+    el.addEventListener("mouseleave", onNodeLeave);
+    el.addEventListener("click", ev => { ev.stopPropagation(); tooltip.classList.remove("visible"); selectNode(n.id); });
+    nodesLayer.appendChild(el);
+    nodeEls[n.id] = el;
+    nodeRects[n.id] = { x: n.x, y: n.y, w: el.offsetWidth || NODE_W, h: el.offsetHeight || NODE_H };
+  });
+
+  // Render SVG Edges using exact measured node boxes
+  const svg = document.getElementById("edges-layer");
+  svg.setAttribute("height", "960");
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  const markerColors = {
+    flow: "#64748b",
+    "ai-loop": "#8b5cf6",
+    "hitl-gate": "#f59e0b",
+    "crit-gate": "#ef4444",
+    "timer-loop": "#10b981"
+  };
+  Object.entries(markerColors).forEach(([key, color]) => {
+    const m = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+    m.setAttribute("id", `arrow-${key}`);
+    m.setAttribute("viewBox", "0 0 10 10");
+    m.setAttribute("refX", "8.5");
+    m.setAttribute("refY", "5");
+    m.setAttribute("markerWidth", "6");
+    m.setAttribute("markerHeight", "6");
+    m.setAttribute("orient", "auto-start-reverse");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", "M 0 1.5 L 9 5 L 0 8.5 z");
+    p.setAttribute("fill", color);
+    m.appendChild(p);
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  const edgeEls = [];
+  function computeEdgePath(e) {
+    const a = nodeRects[e.from];
+    const b = nodeRects[e.to];
+    const sameCol = Math.abs(a.x - b.x) < 40;
+    let x1, y1, x2, y2, d, lx, ly;
+
+    if (sameCol) {
+      x1 = a.x + a.w / 2;
+      y1 = a.y + a.h;
+      x2 = b.x + b.w / 2;
+      y2 = b.y;
+      if (e.bend) {
+        const cx = x1 + e.bend * 2.2;
+        d = `M ${x1} ${y1} Q ${cx} ${(y1 + y2) / 2} ${x2} ${y2}`;
+        lx = cx - 10; ly = (y1 + y2) / 2;
+      } else {
+        d = `M ${x1} ${y1} L ${x2} ${y2}`;
+        lx = x1 + 6; ly = (y1 + y2) / 2;
+      }
+    } else if (b.x > a.x) {
+      x1 = a.x + a.w;
+      y1 = a.y + a.h / 2;
+      x2 = b.x;
+      y2 = b.y + b.h / 2;
+      const dx = (x2 - x1) * 0.48;
+      const bendY = e.bend ? e.bend : 0;
+      d = `M ${x1} ${y1} C ${x1 + dx} ${y1 + bendY}, ${x2 - dx} ${y2 + bendY}, ${x2} ${y2}`;
+      lx = (x1 + x2) / 2;
+      ly = (y1 + y2) / 2 + bendY * 0.72 - 6;
+    } else {
+      const goBottom = (e.bend || 0) > 0;
+      x1 = a.x + a.w / 2;
+      y1 = goBottom ? a.y + a.h : a.y;
+      x2 = b.x + b.w / 2;
+      y2 = goBottom ? b.y + b.h : b.y;
+      const arcY = goBottom ? Math.max(y1, y2) + Math.abs(e.bend) + 36 : Math.min(y1, y2) - Math.abs(e.bend) - 24;
+      d = `M ${x1} ${y1} C ${x1} ${arcY}, ${x2} ${arcY}, ${x2} ${y2}`;
+      lx = (x1 + x2) / 2;
+      ly = arcY + (goBottom ? -6 : 12);
+    }
+    return { d, lx, ly };
+  }
+
+  EDGES.forEach((e) => {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.dataset.from = e.from;
+    g.dataset.to = e.to;
+    const { d, lx, ly } = computeEdgePath(e);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", `edge-path ${e.type}`);
+    path.setAttribute("marker-end", `url(#arrow-${e.type})`);
+    g.appendChild(path);
+
+    if (e.label) {
+      const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      txt.setAttribute("x", lx);
+      txt.setAttribute("y", ly);
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("class", "edge-label-txt");
+      txt.textContent = e.label;
+
+      const w = Math.max(44, e.label.length * 5.6 + 10);
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", lx - w / 2);
+      rect.setAttribute("y", ly - 10);
+      rect.setAttribute("width", w);
+      rect.setAttribute("height", 14);
+      rect.setAttribute("class", "edge-label-bg");
+      g.appendChild(rect);
+      g.appendChild(txt);
+    }
+    svg.appendChild(g);
+    edgeEls.push({ edge: e, g, path });
+  });
+
+  // State
+  let activeFilter = "all";
+  let activeScenario = "none";
+  let selectedId = null;
+  let searchQuery = "";
+
+  function applyVisualState(hoverId = null) {
+    const scenNodes = activeScenario !== "none" ? new Set(SCENARIOS[activeScenario].nodes) : null;
+    const focusId = hoverId || selectedId;
+    let connected = null;
+    if (focusId) {
+      connected = new Set([focusId]);
+      EDGES.forEach(e => {
+        if (e.from === focusId) connected.add(e.to);
+        if (e.to === focusId) connected.add(e.from);
+      });
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+
+    NODES.forEach(n => {
+      const el = nodeEls[n.id];
+      const matchesFilter = activeFilter === "all" || n.type === activeFilter;
+      const matchesScen = !scenNodes || scenNodes.has(n.id);
+      const matchesFocus = !connected || connected.has(n.id);
+      const blob = JSON.stringify(n).toLowerCase();
+      const matchesSearch = !q || blob.includes(q);
+
+      el.classList.toggle("dimmed", !(matchesFilter && matchesScen && matchesFocus && matchesSearch));
+      el.classList.toggle("selected", n.id === selectedId);
+      el.classList.toggle("search-match", Boolean(q && matchesSearch));
+    });
+
+    edgeEls.forEach(({ edge, path, g }) => {
+      const bothInScen = !scenNodes || (scenNodes.has(edge.from) && scenNodes.has(edge.to));
+      const touchesFocus = !focusId || edge.from === focusId || edge.to === focusId;
+      const show = bothInScen && touchesFocus;
+      path.classList.toggle("dimmed", !show);
+      path.classList.toggle("highlighted", Boolean((focusId && touchesFocus && bothInScen) || (scenNodes && bothInScen && !focusId)));
+      g.style.opacity = show ? "1" : "0.14";
+    });
+  }
+
+  // Hover Tooltip
+  const tooltip = document.getElementById("tooltip");
+  function onNodeHover(n, ev) {
+    tooltip.innerHTML = `
+      <div class="tooltip-title">${n.code} — ${n.title}</div>
+      <div class="tooltip-row"><strong>Stage:</strong> ${n.stage} (${n.where})</div>
+      <div class="tooltip-row"><strong>When:</strong> ${n.when}</div>
+      <div class="tooltip-row"><strong>Actor / SLA:</strong> ${n.actor} • ${n.sla}</div>
+      <div class="tooltip-hint">Click node to open full engineering spec →</div>
+    `;
+    tooltip.classList.add("visible");
+    moveTooltip(ev);
+    applyVisualState(n.id);
+  }
+  function moveTooltip(ev) {
+    const pad = 14;
+    let x = ev.clientX + pad;
+    let y = ev.clientY + pad;
+    if (x + 320 > window.innerWidth) x = ev.clientX - 324;
+    if (y + 160 > window.innerHeight) y = ev.clientY - 150;
+    tooltip.style.left = x + "px";
+    tooltip.style.top = y + "px";
+  }
+  function onNodeLeave() {
+    tooltip.classList.remove("visible");
+    applyVisualState(null);
+  }
+
+  // Drawer Inspector
+  const drawer = document.getElementById("drawer");
+  const drawerBody = document.getElementById("drawerBody");
+  const dBadges = document.getElementById("d-badges");
+  const dTitle = document.getElementById("d-title");
+
+  function selectNode(id) {
+    selectedId = id;
+    const n = nodeMap[id];
+    dBadges.innerHTML = `
+      <span class="badge ${n.type}${n.critical ? " critical" : ""}">${typeLabel[n.type]}</span>
+      <span class="code-chip">${n.code}</span>
+      <span class="code-chip">${n.stage}</span>
+      <span class="code-chip">${n.sla}</span>
+    `;
+    dTitle.textContent = n.title;
+
+    const upstream = EDGES.filter(e => e.to === id).map(e => ({ id: e.from, label: e.label }));
+    const downstream = EDGES.filter(e => e.from === id).map(e => ({ id: e.to, label: e.label }));
+
+    let extraHtml = "";
+    if (n.aiSpec) {
+      extraHtml = `
+        <div class="d-section" style="border-color: var(--ai-border);">
+          <h4 style="color:var(--ai);">AI Internals, Confidence &amp; Fallback</h4>
+          <div class="d-kv">
+            <div class="d-k">Models</div><div class="d-v">${n.aiSpec.model}</div>
+            <div class="d-k">Thresholds</div><div class="d-v">${n.aiSpec.thresholds}</div>
+            <div class="d-k">Guardrails</div><div class="d-v">${n.aiSpec.guardrail}</div>
+          </div>
+        </div>`;
+    } else if (n.hitlSpec) {
+      extraHtml = `
+        <div class="d-section" style="border-color: var(--hitl-border);">
+          <h4 style="color:var(--hitl);">Mandatory Human Approval Governance</h4>
+          <div class="d-kv">
+            <div class="d-k">Owner Role</div><div class="d-v">${n.hitlSpec.role}</div>
+            <div class="d-k">Compliance</div><div class="d-v">${n.hitlSpec.compliance}</div>
+            <div class="d-k">Enforcement</div><div class="d-v">${n.hitlSpec.action}</div>
+          </div>
+        </div>`;
+    } else if (n.tech) {
+      extraHtml = `
+        <div class="d-section" style="border-color: var(--sys-border);">
+          <h4 style="color:var(--sys);">Engineering Stack &amp; Protocols</h4>
+          <div>${n.tech.map(t => `<span class="code-chip">${t}</span>`).join("")}</div>
+        </div>`;
+    }
+
+    drawerBody.innerHTML = `
+      <div class="d-section">
+        <h4>What, Where &amp; When</h4>
+        <div class="d-kv">
+          <div class="d-k">What</div><div class="d-v">${n.sub}</div>
+          <div class="d-k">Where</div><div class="d-v">${n.where}</div>
+          <div class="d-k">When</div><div class="d-v">${n.when}</div>
+          <div class="d-k">Actor</div><div class="d-v">${n.actor}</div>
+        </div>
+      </div>
+
+      ${extraHtml}
+
+      <div class="d-section">
+        <h4>Inputs &amp; Outputs</h4>
+        <p style="font-weight:700;color:var(--text);margin-bottom:4px;">Inputs</p>
+        <ul>${n.inputs.map(i => `<li>${i}</li>`).join("")}</ul>
+        <p style="font-weight:700;color:var(--text);margin:10px 0 4px;">Outputs</p>
+        <ul>${n.outputs.map(o => `<li>${o}</li>`).join("")}</ul>
+      </div>
+
+      <div class="evidence-box">
+        <strong style="display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;color:var(--accent-ok);">Traceability to Raw Lab Artifacts</strong>
+        ${n.evidence}
+      </div>
+
+      <div class="d-section">
+        <h4>Connected Nodes (Click to Navigate)</h4>
+        <p style="font-size:11px;margin-bottom:5px;">Upstream:</p>
+        <div class="nav-links">
+          ${upstream.length ? upstream.map(u => `<button class="nav-chip" data-jump="${u.id}">← ${nodeMap[u.id].code}: ${nodeMap[u.id].title}</button>`).join("") : `<span style="font-size:11px;color:var(--text-dim);">Entry point</span>`}
+        </div>
+        <p style="font-size:11px;margin:10px 0 5px;">Downstream:</p>
+        <div class="nav-links">
+          ${downstream.length ? downstream.map(u => `<button class="nav-chip" data-jump="${u.id}">${nodeMap[u.id].code}: ${nodeMap[u.id].title} →</button>`).join("") : `<span style="font-size:11px;color:var(--text-dim);">Terminal archival state</span>`}
+        </div>
+      </div>
+    `;
+
+    drawerBody.querySelectorAll("[data-jump]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = nodeMap[btn.dataset.jump];
+        selectNode(target.id);
+        centerOnPoint(target.x + NODE_W / 2, target.y + NODE_H / 2);
+      });
+    });
+
+    drawer.classList.add("open");
+    applyVisualState(null);
+  }
+
+  document.getElementById("drawerClose").addEventListener("click", () => {
+    drawer.classList.remove("open");
+    selectedId = null;
+    applyVisualState(null);
+  });
+
+  // Filters, Scenarios, Search, Theme
+  document.querySelectorAll("#filterBar .pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#filterBar .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFilter = btn.dataset.filter;
+      applyVisualState(null);
+    });
+  });
+
+  const scenarioBanner = document.getElementById("scenarioBanner");
+  const scenarioText = document.getElementById("scenarioText");
+  function setScenario(key) {
+    activeScenario = key;
+    document.querySelectorAll("#scenarioBar .scenario-btn").forEach(b => b.classList.toggle("active", b.dataset.scenario === key));
+    if (key === "none") {
+      scenarioBanner.classList.remove("visible");
+    } else {
+      scenarioText.textContent = SCENARIOS[key].label;
+      scenarioBanner.classList.add("visible");
+    }
+    applyVisualState(null);
+  }
+  document.querySelectorAll("#scenarioBar .scenario-btn").forEach(btn => {
+    btn.addEventListener("click", () => setScenario(btn.dataset.scenario));
+  });
+  document.getElementById("clearScenario").addEventListener("click", () => setScenario("none"));
+
+  document.getElementById("searchInput").addEventListener("input", e => {
+    searchQuery = e.target.value;
+    applyVisualState(null);
+  });
+
+  const themeBtn = document.getElementById("themeBtn");
+  themeBtn.addEventListener("click", () => {
+    document.body.classList.toggle("light");
+    themeBtn.textContent = document.body.classList.contains("light") ? "☾ Dark" : "☀ Light";
+  });
+
+  // Pan & Zoom Engine
+  const workspace = document.getElementById("workspace");
+  const viewport = document.getElementById("viewport");
+  const zoomPct = document.getElementById("zoomPct");
+
+  let scale = 0.72, panX = 18, panY = 12;
+  let dragging = false, startX = 0, startY = 0;
+
+  function renderTransform() {
+    viewport.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    zoomPct.textContent = Math.round(scale * 100) + "%";
+  }
+  function fitView() {
+    const ww = workspace.clientWidth;
+    const wh = workspace.clientHeight;
+    scale = Math.min(0.95, Math.max(0.42, Math.min((ww - 36) / 2810, (wh - 40) / 960)));
+    panX = Math.max(14, (ww - 2800 * scale) / 2);
+    panY = Math.max(10, (wh - 940 * scale) / 2);
+    renderTransform();
+  }
+  function focusStage(st) {
+    scale = 0.88;
+    const ww = workspace.clientWidth - (drawer.classList.contains("open") ? 440 : 0);
+    panX = ww / 2 - (st.x + st.w / 2) * scale;
+    panY = 16;
+    renderTransform();
+  }
+  function centerOnPoint(px, py) {
+    const ww = workspace.clientWidth - (drawer.classList.contains("open") ? 440 : 0);
+    const wh = workspace.clientHeight;
+    panX = ww / 2 - px * scale;
+    panY = wh / 2 - py * scale;
+    renderTransform();
+  }
+
+  workspace.addEventListener("mousedown", e => {
+    if (e.target.closest(".node")) return;
+    dragging = true;
+    workspace.classList.add("dragging");
+    startX = e.clientX - panX;
+    startY = e.clientY - panY;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    panX = e.clientX - startX;
+    panY = e.clientY - startY;
+    renderTransform();
+  });
+  window.addEventListener("mouseup", () => {
+    dragging = false;
+    workspace.classList.remove("dragging");
+  });
+  workspace.addEventListener("wheel", e => {
+    e.preventDefault();
+    const rect = workspace.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    const next = Math.min(1.6, Math.max(0.35, scale * factor));
+    panX = mx - (mx - panX) * (next / scale);
+    panY = my - (my - panY) * (next / scale);
+    scale = next;
+    renderTransform();
+  }, { passive: false });
+
+  document.getElementById("zoomIn").addEventListener("click", () => { scale = Math.min(1.6, scale * 1.15); renderTransform(); });
+  document.getElementById("zoomOut").addEventListener("click", () => { scale = Math.max(0.35, scale * 0.87); renderTransform(); });
+  document.getElementById("zoomFit").addEventListener("click", fitView);
+
+  window.addEventListener("resize", fitView);
+  fitView();
+  applyVisualState(null);
+})();
+</script>
+</body>
+</html>
