@@ -410,7 +410,7 @@
     <div class="brand-mark">EQ</div>
     <div>
       <h1>Enquiry-to-Quotation AI + HITL Workflow</h1>
-      <p>Customer WhatsApp/Email Message → Verification → FSSAI/Category Map → Tiered Quote → Dispatch &amp; 3-Day Follow-Up</p>
+      <p>Customer WhatsApp/Email Message → Verification → Standard/Custom/Basic Quote → Dispatch → Follow-Up → Negotiation → Samples → Razorpay → Thank-You → Live Orders</p>
     </div>
   </div>
 
@@ -436,9 +436,11 @@
     <span class="subbar-label">Trace Scenario:</span>
     <button class="scenario-btn active" data-scenario="none">Full Enquiry Flow</button>
     <button class="scenario-btn" data-scenario="existing_std">1. Existing Client + Standard FSSAI</button>
-    <button class="scenario-btn" data-scenario="needs_advice">2. Unsure Client → Standard / Suggestion / Basic</button>
+    <button class="scenario-btn" data-scenario="needs_advice">2. Unsure Client → Standard / Custom / Basic</button>
     <button class="scenario-btn" data-scenario="new_unmapped">3. New Client + New Item (H1 → H2 Ask Elements → H3)</button>
-    <button class="scenario-btn" data-scenario="followup_rev">4. 3-Day Follow-Up → Quote Revision (v2) → Accepted</button>
+    <button class="scenario-btn" data-scenario="followup_rev">4. Follow-Up → Edit → Revision (v2) → Accepted → Samples</button>
+    <button class="scenario-btn" data-scenario="quote_rejected">5. Rejected (Price/Service/Other) → H5 Direct Counter-Quote → Samples</button>
+    <button class="scenario-btn" data-scenario="accepted_payment">6. Accepted → Samples → Razorpay → Thank-You → Live Orders</button>
   </div>
   <div class="subbar-group" id="stageJumpBar">
     <span class="subbar-label">Jump:</span>
@@ -453,7 +455,7 @@
 <main class="workspace" id="workspace">
   <div class="canvas-viewport" id="viewport">
     <div id="stages-layer"></div>
-    <svg id="edges-layer" width="2340" height="800"></svg>
+    <svg id="edges-layer" width="3320" height="800"></svg>
     <div id="nodes-layer"></div>
   </div>
 </main>
@@ -490,10 +492,13 @@
     { id: "S1", code: "STAGE 1", title: "Customer Message Ingest", when: "T+0s • WhatsApp / Email", x: 24, w: 292 },
     { id: "S2", code: "STAGE 2", title: "Customer Verification", when: "Existing vs New (H1)", x: 342, w: 292 },
     { id: "S3", code: "STAGE 3", title: "Category & FSSAI Map", when: "Business → Product → Std", x: 660, w: 292 },
-    { id: "S4", code: "STAGE 4", title: "Service & Tier Selection", when: "Known / 3 Tiers / New Item", x: 978, w: 300 },
+    { id: "S4", code: "STAGE 4", title: "Service & Tier Selection", when: "Known / Std-Custom-Basic / H2", x: 978, w: 300 },
     { id: "S5", code: "STAGE 5", title: "Pricing, GST & Approval", when: "Pricing Firewall + H3", x: 1304, w: 300 },
     { id: "S6", code: "STAGE 6", title: "Store & Send Quotation", when: "Immutable PDF → WA/Email", x: 1630, w: 296 },
-    { id: "S7", code: "STAGE 7", title: "3-Day Follow-Up & Close", when: "T+72h Nudge / v2 / H4", x: 1952, w: 300 }
+    { id: "S7", code: "STAGE 7", title: "3-Day Follow-Up & Close", when: "T+72h Nudge / v2 / H4", x: 1952, w: 300 },
+    { id: "S8", code: "STAGE 8", title: "Negotiation & Counter-Offer", when: "Price / Service / Other • Max 3 Rounds", x: 2296, w: 300 },
+    { id: "S9", code: "STAGE 9", title: "Sample Requirement & Handoff", when: "Post-Acceptance • Samples Requested", x: 2610, w: 300 },
+    { id: "S10", code: "STAGE 10", title: "Payment, Thank-You & Live Orders", when: "Razorpay • Order Confirmed • Live Status", x: 2924, w: 300 }
   ];
 
   const NODES = [
@@ -577,7 +582,7 @@
     {
       id: "N06", stage: "S3", type: "ai", code: "AI-03a",
       title: "FSSAI vs Non-FSSAI Regulatory Router",
-      sub: "Determines FSSAI (Standard) vs Non-FSSAI (BIS / KSPCB / Export / Custom) and checks Previously Defined vs No Defined Service.",
+      sub: "Determines FSSAI (Standard) vs Non-FSSAI (BIS / KSPCB / Export / Custom) and checks Previously Defined vs No Defined Service. Unfamiliar products fall through to N07 for auto-category basic common tests → H2.",
       x: 684, y: 385, sla: "τ ≥ 0.92", actor: "Regulatory AI",
       where: "Regulatory Decision Matrix Engine",
       when: "Immediately after canonical Product mapping.",
@@ -594,41 +599,41 @@
     // STAGE 4: Service & Tier Selection
     {
       id: "N07", stage: "S4", type: "ai", code: "AI-03b",
-      title: "Historical RAG & 3-Tier Recommender",
-      sub: "If client needs advice, asks 'What is reason?', searches 'How Handled Previously' & proposes [Standard], [Suggestion], [Basic].",
+      title: "Historical RAG & Tier Recommender",
+      sub: "Asks 'What is reason?', searches 'How Handled Previously' & presents [Standard], [Custom], [Basic]. Unfamiliar/new products auto-map to the nearest category, pull its basic common tests and go to H2 for human approval instead of auto-suggesting.",
       x: 1006, y: 100, sla: "τ ≥ 0.92", actor: "RAG Scoping AI",
-      where: "PostgreSQL pgvector + Historical Quotation Memory",
-      when: "When Service is Previously Defined — either matching exact request or recommending 3 tiers.",
-      inputs: ["product_id + regulatory_track + testing reason", "Historical approved quotes ('How handled previously')", "Canonical Parameter Catalog"],
-      outputs: ["3 structured options: [Standard], [Suggestion], [Basic] (parameter names, Min Wt, Min Days — NO raw price math)", "Provenance citation to past quotes"],
+      where: "PostgreSQL pgvector + Historical Quotation Memory + Category Common-Test Index",
+      when: "When Service is Previously Defined — matching the exact request or recommending Standard / Custom / Basic.",
+      inputs: ["product_id + regulatory_track + testing reason", "Historical approved quotes ('How handled previously')", "Canonical Parameter Catalog + category basic common-test sets"],
+      outputs: ["3 structured options: [Standard] (full statutory/historical), [Custom] (client-specified tests / ask elements), [Basic] (minimum category common tests) — NO raw price math", "Unfamiliar product: auto-found category + its basic common tests routed to H2 (no direct auto-suggestion)", "Provenance citation to past quotes"],
       aiSpec: {
         model: "pgvector HNSW + BM25 Hybrid Retrieval + Cross-Encoder Reranker",
-        thresholds: "Auto-suggest ≥ 0.92 | Missing analytes / New Item → trigger Ask Elements + H2",
-        guardrail: "Pricing Firewall: presents scope/test bundles only; every parameter_id validated against canonical DB."
+        thresholds: "Known product/category ≥ 0.92 → present Std/Custom/Basic | Unfamiliar/new product or category gap → auto-find category basic commons + mandatory H2",
+        guardrail: "Pricing Firewall: presents scope/test bundles only; every parameter_id validated against canonical DB. Never invents a category — no confident match goes to H2."
       },
-      evidence: "Note 2 ('How handle previously') & Note 3 ('Ask/Suggestion [Custom] → what is reason? → [Standard] [Suggestion] [Basic]')."
+      evidence: "Note 2 ('How handle previously') & Note 3 ('Ask [Custom] → what is reason? → [Standard] [Custom] [Basic]')."
     },
     {
-      id: "N08", stage: "S4", type: "system", code: "SYS-03",
+      id: "N08", stage: "S9", type: "system", code: "SYS-03",
       title: "Client Package / Parameter Confirmation",
-      sub: "Captures customer's selected tier or exact parameter list plus Delivery Mode, Sampling By (Client vs Lab) & Location.",
-      x: 1006, y: 315, sla: "Interactive", actor: "Customer / Chat UI",
-      where: "WhatsApp Interactive List / Email Reply Handler",
-      when: "Triggered when customer selects [Standard]/[Suggestion]/[Basic] or confirms known service.",
-      inputs: ["Customer tier click / reply", "Sampling By (Client Drop-off vs Lab Field Sampler)", "Sample count & location"],
-      outputs: ["Locked scope_request JSON (parameter_id[])", "Sampling logistics flags"],
-      tech: ["WhatsApp Interactive Buttons/Lists", "Email reply parser", "Idempotent state transition"],
-      evidence: "Note 3 ('Service → Yes → Quote' or 'Suggestion → Quote') & QLIMS Quotation Details ('Delivery Mode', 'Sampling By', 'Location')."
+      sub: "Only after the customer ACCEPTS the full quotation / provides a PO: confirms the final package, required number of samples, Min Wt, Delivery Mode, Sampling By (Client vs Lab) & Location, then requests the samples.",
+      x: 2634, y: 120, sla: "Post-Acceptance", actor: "Customer / Chat UI",
+      where: "WhatsApp Interactive List / Email Reply Handler → Sample Request Service",
+      when: "Only after quotation is ACCEPTED by the customer (or PO received) — never before quote approval.",
+      inputs: ["Accepted quotation_version + final parameter_id[]", "Total required Min Wt / sample quantity", "Sampling By (Client Drop-off vs Lab Field Sampler) & Location", "Delivery Mode"],
+      outputs: ["Sample requirement message to customer (number of samples + qty + instructions)", "Locked sample_request JSON + sampling logistics flags", "Triggers Razorpay payment link for the LAST APPROVED quotation total", "sample.required event queued for downstream LIMS accessioning"],
+      tech: ["WhatsApp Interactive Buttons/Lists", "Email reply parser", "Idempotent state transition", "Sample-requirement calculator", "Accepted quotation_version.grand_total lookup"],
+      evidence: "Note 3 ('Service → Yes → Quote') & QLIMS Quotation Details ('Delivery Mode', 'Sampling By', 'Location'). Sample request is now gated strictly after acceptance."
     },
     {
       id: "N09", stage: "S4", type: "hitl", code: "GATE H2",
       title: "New Items / Unmapped Scope & Fix Gate",
-      sub: "Handles 'No Defined Service' & 'New Items': runs 'ask elements' via WA/Email, confirms lab capability, fixes Fee/Min Wt/Min Days.",
+      sub: "Handles 'No Defined Service', 'New Items' and unfamiliar products: receives the AI auto-found category basic common tests, runs 'ask elements' via WA/Email, confirms lab capability, fixes Fee/Min Wt/Min Days.",
       x: 1006, y: 525, sla: "SLA 2h", actor: "Technical Coordinator",
       where: "Operator Dashboard — HITL Queue (H2)",
-      when: "Triggered on No Defined Service, New Items, AI confidence < 0.92, or custom test method.",
-      inputs: ["Client 'ask elements' chat replies", "AI nearest catalog parameters", "Lab capability & NABL scope table"],
-      outputs: ["Fixed parameter list + approved Std Fee, Min Wt, Min Days", "Optional promotion to canonical Master Catalog"],
+      when: "Triggered on No Defined Service, New Items, unfamiliar product, AI confidence < 0.92, or custom test method.",
+      inputs: ["Client 'ask elements' chat replies", "AI nearest catalog parameters + auto-found category basic common tests", "Lab capability & NABL scope table"],
+      outputs: ["Human-approved category basic common-test list + fixed Std Fee, Min Wt, Min Days", "Optional promotion to canonical Master Catalog"],
       hitlSpec: {
         role: "Technical Coordinator / Lab Manager (Escalates to Technical Manager at 4h)",
         compliance: "ISO/IEC 17025 §7.1.1 Technical Capability Review before Quotation",
@@ -644,7 +649,7 @@
       sub: "Computes exact parameter Fees (e.g. Acid Insoluble Ash Rs. 440), sums required Min Wt (100 GM) & max Min Days (3d). Zero LLM math.",
       x: 1332, y: 100, sla: "< 200ms", actor: "Pricing Engine",
       where: "Internal Pricing Microservice (Behind Pricing Firewall)",
-      when: "Immediately once parameter_id[] scope is confirmed (from N08 or H2).",
+      when: "Immediately once parameter_id[] scope is confirmed (from N07 tier selection or H2 approval).",
       inputs: ["Canonical parameter_id[]", "Customer pricing tier / rate card", "Package bundle pricing rules"],
       outputs: ["Line-item Fee subtotal", "Total required Sample Min Wt & Unit", "Committed turnaround Min Days"],
       tech: ["PostgreSQL canonical price master", "100% deterministic decimal arithmetic", "Zero LLM involvement"],
@@ -686,7 +691,7 @@
       sub: "Saves versioned RefNo (FQLAB/xxxx/26-v1) in PostgreSQL + renders branded Quotation Template PDF to S3.",
       x: 1656, y: 100, sla: "< 4s", actor: "Quotation Store",
       where: "PostgreSQL (quotations + quotation_versions) + PDF Service + S3",
-      when: "Immediately on standard auto-pass or H3 approval.",
+      when: "Immediately on standard auto-pass or H3 approval (initial quotation only; H5 counter-quotes dispatch directly via N14).",
       inputs: ["Approved pricing & sundries snapshot", "Quotation Report Format template", "Branch letterhead & Terms/Min Wt note"],
       outputs: ["Immutable quotation_version row", "Signed PDF in S3", "quotation.generated event"],
       tech: ["Append-only quotation_versions", "Deterministic HTML→PDF renderer", "SHA-256 audit hash"],
@@ -695,12 +700,12 @@
     {
       id: "N14", stage: "S6", type: "system", code: "SYS-07",
       title: "WhatsApp & Email Quotation Dispatch",
-      sub: "Sends Quotation PDF + concise summary (Total, Min Sample Wt, Min Days) back to customer's WhatsApp and/or Email.",
+      sub: "Sends Quotation PDF + concise summary (Total, Min Sample Wt, Min Days) back to customer's WhatsApp and/or Email. Also dispatches the H5-approved counter-quote directly as v2 — no rebuild pass required.",
       x: 1656, y: 315, sla: "< 5s", actor: "Notification Hub",
       where: "WhatsApp Cloud API + Email API",
-      when: "Immediately on quotation.generated.",
-      inputs: ["PDF download URL / media attachment", "Customer channel preference & opt-in status"],
-      outputs: ["Delivered PDF on WhatsApp / Email", "Delivery & Read receipts logged in Dashboard", "quotation.sent event"],
+      when: "Immediately on quotation.generated OR directly on H5 counter-quote approval.",
+      inputs: ["PDF download URL / media attachment", "H5-approved counter-quote snapshot (direct path)", "Customer channel preference & opt-in status"],
+      outputs: ["Delivered PDF on WhatsApp / Email", "Delivered counter-quote v2 (direct from H5)", "Delivery & Read receipts logged in Dashboard", "quotation.sent event"],
       tech: ["WhatsApp Document Message API", "Brevo/SES Transactional Email", "Webhook receipt tracker"],
       evidence: "Note 2 & Note 3 ('Email / WhatsApp' outbound quotation dispatch)."
     },
@@ -732,31 +737,99 @@
     },
     {
       id: "N17", stage: "S7", type: "system", code: "SYS-10",
-      title: "Revision (v2) or Quote Acceptance",
-      sub: "If client edits tests → spawns immutable v2 (FQLAB/xxxx/26-R1); if client confirms/PO → marks ACCEPTED & emits handoff webhook.",
+      title: "Quote Response Classifier & Acceptance",
+      sub: "Classifies the client reply to the quotation: ACCEPT/PO → request samples; EDIT tests → immutable v2; FIRST REJECT → N19 asks the reason (Pricing / Services / Other); COUNTER-QUOTE REJECT → returns straight to H5 (N20) with full context memory, no workflow re-entry.",
       x: 1980, y: 335, sla: "< 2s", actor: "Lifecycle State Engine",
-      where: "Quotation Service + Outbound Webhook Dispatcher",
-      when: "Triggered when customer replies to Quotation or Day-3 Follow-Up.",
-      inputs: ["Customer approval / PO attachment", "OR parameter add/remove request"],
-      outputs: ["Status = ACCEPTED + quotation.accepted webhook (to downstream LIMS)", "OR Status = REVISED → loops to S4 as v2"],
-      tech: ["Immutable version counter (v1 → v2)", "HMAC-SHA256 outbound webhook"],
-      evidence: "Ensures every customer modification preserves full ISO 17025 §7.1 quotation revision history."
+      where: "Quotation Service + Response Classifier + Outbound Webhook Dispatcher",
+      when: "Triggered when customer replies to the Quotation, a counter-quote, or Day-3 Follow-Up.",
+      inputs: ["Customer approval / PO attachment", "OR rejection reason (Pricing / Services / Other free-text)", "OR counter-quote rejection + prior negotiation context memory", "OR parameter add/remove request"],
+      outputs: ["Status = ACCEPTED + quotation.accepted webhook; routes to sample request (N08)", "OR FIRST REJECTION → negotiation case (N19)", "OR COUNTER-QUOTE REJECTION → H5 with context memory (N20, skips N19/rebuild)", "OR Status = REVISED → loops to S4 as v2"],
+      tech: ["Intent classifier (Accept / Reject / Edit)", "Immutable version counter (v1 → v2)", "HMAC-SHA256 outbound webhook"],
+      evidence: "Ensures every customer response and modification preserves full ISO 17025 §7.1 quotation revision history."
     },
     {
       id: "N18", stage: "S7", type: "hitl", code: "GATE H4",
       title: "Day-6 Sales Escalation & Negotiation",
-      sub: "Surfaces warm unconverted quote or price-negotiation reply on Dashboard for personal Sales Executive callback.",
+      sub: "Surfaces a warm unconverted quote, a negotiation that failed after 3 rounds, or a Day-6 silent lead for personal Sales Executive callback.",
       x: 1980, y: 545, sla: "Day 6 / 4h", actor: "Sales Executive",
       where: "Operator Dashboard — Warm Leads Queue (H4)",
-      when: "Triggered if silent 72h after Day-3 nudge OR customer asks to negotiate price/terms.",
-      inputs: ["Full WhatsApp/Email transcript", "Sent Quotation PDF & read receipts"],
+      when: "Triggered if silent 72h after Day-3 nudge OR negotiation exceeds 3 rounds without agreement.",
+      inputs: ["Full WhatsApp/Email transcript", "Sent Quotation PDF & read receipts", "Negotiation case history (rounds, price/service/other reasons)"],
       outputs: ["Personal human follow-up call/message", "Approved revision (→ H3) OR Closed-Lost reason logged"],
       hitlSpec: {
         role: "Sales Executive / Account Manager",
         compliance: "DPDP Opt-Out Respect & CRM Pipeline Governance",
-        action: "Converts hesitant prospects with human relationship touch while capturing lost-deal intelligence."
+        action: "Converts hesitant prospects with human relationship touch while capturing lost-deal intelligence after automated negotiation is exhausted."
       },
       evidence: "Completes the '3 day follow up' + 'Chat + Database (Dashboard)' commercial conversion loop."
+    },
+    {
+      id: "N19", stage: "S8", type: "ai", code: "AI-04",
+      title: "Rejection Reason & Negotiation AI",
+      sub: "Asks why the quote was rejected and categorizes it as Pricing, Services, or Other (customer types the reason). Pricing: asks the customer's target price, computes the % gap vs the current quote and builds a counter-offer brief. Services: captures the service gap and retrieves better/least matching packages. Other: captures the typed reason with full context.",
+      x: 2320, y: 335, sla: "τ ≥ 0.90", actor: "Negotiation AI",
+      where: "Conversational AI + Negotiation Case Service (Pricing Firewall enforced)",
+      when: "Triggered only on the FIRST rejection from N17 (Pricing / Services / Other). Repeat counter-quote rejections bypass N19 and return to H5 with context memory.",
+      inputs: ["First rejection reason text (Pricing / Services / Other)", "Customer target price (for Pricing)", "Current quotation total, version & line items", "Catalog alternatives + discount policy (read-only)"],
+      outputs: ["negotiation_case JSON: {category, target_price, requested_discount_pct, other_reason, round_no}", "Proposed service alternatives (better / least matching)", "Customer clarification question — never a price promise"],
+      aiSpec: {
+        model: "Gemini 2.5 Flash (reason classification + entity extraction) over quotation context",
+        thresholds: "Category confidence ≥ 0.90 | Ambiguous reason → ask one clarifying question | First rejection only; repeat rejections resume at H5",
+        guardrail: "Pricing Firewall: never promises or quotes a discount. Only computes the requested % gap and prepares an approval brief for H5. Other reasons are captured verbatim and never auto-classified as a discount."
+      },
+      evidence: "Implements the price/service/other rejection and counter-offer loop requested for the Revision (v2) journey."
+    },
+    {
+      id: "N20", stage: "S8", type: "hitl", code: "GATE H5",
+      title: "Negotiation & Counter-Offer Approval",
+      sub: "Admin reviews the customer's requested discount %, service alternative, or Other reason. Approves the requested %, sets a lower counter %, or selects the best/least matching package. H5 approval directly dispatches the counter-quote via N14. If the counter-quote is rejected, the reason returns here with full context memory — no re-walk of the workflow.",
+      x: 2320, y: 560, sla: "SLA 30m", actor: "Sales Admin / Branch Head",
+      where: "Operator Dashboard — Negotiation Queue (H5)",
+      when: "On the first negotiation_case from AI-04, or directly when a sent counter-quote is rejected by the customer.",
+      inputs: ["Current total vs customer target price", "Requested discount % + policy cap", "Service alternatives (better / least matching)", "Other reason text + round_no", "Context memory: all prior rounds, counter-offers & customer replies"],
+      outputs: ["Approved discount % OR approved service package OR documented Other resolution", "Approval rationale + approved_by_user_id", "Counter-quote snapshot dispatched DIRECTLY via N14 (no N10/N11/N13 rebuild)", "On repeat rejection: reason + context memory re-queued at H5"],
+      hitlSpec: {
+        role: "Sales Admin / Branch Head (Finance escalation above policy cap)",
+        compliance: "Commercial Margin Governance & ISO 17025 §7.1 Contract Review",
+        action: "Single human sign-off: approves and directly dispatches the counter-quote. Repeat counter-quote rejections return to this queue with full context memory. Max 3 rounds, then H4."
+      },
+      evidence: "Enforces human control over negotiated discounts, service substitutions, and customer-typed Other rejection reasons."
+    },
+    {
+      id: "N21", stage: "S10", type: "system", code: "SYS-11",
+      title: "Razorpay Payment Gateway",
+      sub: "After the client confirms package & sample details, creates a Razorpay order / payment link for the LAST APPROVED quotation total, sends it on WhatsApp/Email, and verifies the payment webhook. Amount is read only from the immutable accepted quotation version.",
+      x: 2948, y: 100, sla: "< 3s link", actor: "Payment Service / Customer",
+      where: "Razorpay Orders + Payment Links API + HMAC-verified Webhook",
+      when: "Immediately after Client Package / Parameter Confirmation, using the last approved quotation's grand total.",
+      inputs: ["Accepted quotation_version.grand_total (last approved)", "quotation ref_no + customer contact", "Razorpay order/payment-link request", "payment.captured / payment.failed webhook"],
+      outputs: ["Razorpay payment link / order sent to customer", "Payment status: PENDING / PAID / FAILED / EXPIRED", "payment.captured or payment.failed event + receipt", "Idempotent payment reconciliation record"],
+      tech: ["Razorpay Orders API", "Razorpay Payment Links", "Webhook HMAC-SHA256 signature verification", "Idempotent payment reconciliation"],
+      evidence: "Closes the commercial loop with a deterministic online payment against the approved quotation total."
+    },
+    {
+      id: "N22", stage: "S10", type: "system", code: "SYS-12",
+      title: "Order Confirmed & Thank-You",
+      sub: "On payment success, marks the order CONFIRMED, sends a thank-you message on WhatsApp/Email with the order summary, payment receipt and next steps, and emits order.confirmed to LIMS and the live dashboard.",
+      x: 2948, y: 315, sla: "< 5s", actor: "Order Service / Notification Hub",
+      where: "Order State Machine + WhatsApp Cloud API + Brevo/SMTP",
+      when: "Immediately on payment.captured from Razorpay.",
+      inputs: ["payment.captured event + payment id", "Accepted quotation ref, total & sample_request", "Customer channel preference"],
+      outputs: ["Order status = CONFIRMED", "Thank-you message delivered on WhatsApp / Email", "Payment receipt / order summary", "order.confirmed event → LIMS handoff + live dashboard"],
+      tech: ["Idempotent order state machine", "Thank-you template (WA/Email)", "Receipt generator", "Transactional outbox"],
+      evidence: "Ends the customer journey with payment confirmation and a branded thank-you message."
+    },
+    {
+      id: "N23", stage: "S10", type: "system", code: "SYS-13",
+      title: "Live Admin Order Dashboard",
+      sub: "Streams live order, payment and sample status to the admin dashboard: payment pending/paid, order confirmed, sample requested/accessioned, SLA timers and failure alerts.",
+      x: 2948, y: 530, sla: "Real-time", actor: "Admin / Operations",
+      where: "Operator Dashboard + WebSocket/SSE live feed + order_status table",
+      when: "On every order, payment or sample status event.",
+      inputs: ["payment.captured / payment.failed", "order.confirmed", "sample.required / sample.accessioned", "SLA timers & failure flags"],
+      outputs: ["Live order cards + status timeline", "Admin alerts for payment failure / SLA breach", "Auditable order status history"],
+      tech: ["WebSocket / Server-Sent Events", "PostgreSQL LISTEN/NOTIFY or outbox stream", "Materialized order_status view"],
+      evidence: "Gives Admin a live operational view of orders and status without manual refresh."
     }
   ];
 
@@ -775,12 +848,11 @@
     // S3 -> S4
     { from: "N06", to: "N07", type: "flow", label: "Defined Service" },
     { from: "N06", to: "N09", type: "hitl-gate", label: "No Defined / c<0.92" },
-    { from: "N07", to: "N08", type: "flow", label: "3 Tiers / Known" },
-    { from: "N07", to: "N09", type: "hitl-gate", label: "New Items", bend: 28 },
+    { from: "N07", to: "N09", type: "hitl-gate", label: "Custom / Unfamiliar → H2", bend: 28 },
     { from: "N09", to: "N01", type: "ai-loop", label: "Ask Elements (WA/Email)", bend: -58 },
 
     // S4 -> S5
-    { from: "N08", to: "N10", type: "flow", label: "Confirmed Scope" },
+    { from: "N07", to: "N10", type: "flow", label: "Tier Selected (Std/Custom/Basic)" },
     { from: "N09", to: "N10", type: "hitl-gate", label: "Fixed & Scoped" },
     { from: "N10", to: "N11", type: "flow", label: "Fees + Min Wt/Days" },
     { from: "N11", to: "N12", type: "hitl-gate", label: "Disc / Travel / New" },
@@ -796,28 +868,48 @@
     { from: "N14", to: "N17", type: "flow", label: "Client Replies" },
     { from: "N16", to: "N14", type: "timer-loop", label: "Day-3 Nudge", bend: -42 },
     { from: "N16", to: "N18", type: "hitl-gate", label: "Silent Day 6", bend: 32 },
-    { from: "N17", to: "N07", type: "ai-loop", label: "Edit → Revise (v2)", bend: 58 },
-    { from: "N17", to: "N15", type: "flow", label: "Accepted → QLIMS", bend: 24 },
-    { from: "N18", to: "N12", type: "hitl-gate", label: "Negotiated Revision", bend: 44 }
+    { from: "N17", to: "N07", type: "ai-loop", label: "Edit tests → v2", bend: 58 },
+    { from: "N17", to: "N08", type: "flow", label: "Accepted / PO", bend: -160 },
+    { from: "N17", to: "N19", type: "ai-loop", label: "First Rejection (Price / Service / Other)" },
+    { from: "N17", to: "N20", type: "hitl-gate", label: "Counter-Quote Rejected → H5 + Memory", bend: 40 },
+    { from: "N19", to: "N20", type: "hitl-gate", label: "Negotiation Brief" },
+    { from: "N20", to: "N14", type: "hitl-gate", label: "Approved Counter-Quote → Send v2", bend: -20 },
+    { from: "N20", to: "N18", type: "hitl-gate", label: "Max 3 rounds / No deal", bend: 30 },
+
+    // S9 -> S10: package confirmed -> payment -> order closure
+    { from: "N08", to: "N21", type: "flow", label: "Package Confirmed → Payment Link" },
+    { from: "N21", to: "N22", type: "flow", label: "Payment Captured" },
+    { from: "N21", to: "N18", type: "hitl-gate", label: "Payment Failed / Unpaid", bend: 30 },
+    { from: "N22", to: "N23", type: "flow", label: "order.confirmed → Live Status" },
+    { from: "N22", to: "N15", type: "flow", label: "Order Confirmed → LIMS Handoff", bend: -30 },
+    { from: "N18", to: "N12", type: "hitl-gate", label: "Manual Negotiated Revision", bend: 44 }
   ];
 
   const SCENARIOS = {
     none: { label: "", nodes: null },
     existing_std: {
       label: "Scenario 1 — Existing Client + Standard FSSAI Package: WhatsApp Msg → Auto-Verified → Bakery [013] → FSSAI Standard → Deterministic GST Quote PDF → Sent in < 3 min + 3-Day Timer.",
-      nodes: ["N01", "N02", "N03", "N05", "N06", "N07", "N08", "N10", "N11", "N13", "N14", "N16"]
+      nodes: ["N01", "N02", "N03", "N05", "N06", "N07", "N10", "N11", "N13", "N14", "N16"]
     },
     needs_advice: {
-      label: "Scenario 2 — Unsure Client Needs Guidance: AI asks 'What is reason?' → Searches 'How Handled Previously' via pgvector RAG → Sends [Standard], [Suggestion], [Basic] → Client picks [Suggestion] → Quote PDF Dispatched.",
-      nodes: ["N01", "N02", "N03", "N05", "N06", "N07", "N08", "N10", "N11", "N13", "N14"]
+      label: "Scenario 2 — Unsure Client Needs Guidance: AI asks 'What is reason?' → Searches 'How Handled Previously' via pgvector RAG → Sends [Standard], [Custom], [Basic] → Client picks [Custom] → Quote PDF Dispatched. Unfamiliar products auto-map to category basic commons → H2.",
+      nodes: ["N01", "N02", "N03", "N05", "N06", "N07", "N10", "N11", "N13", "N14"]
     },
     new_unmapped: {
-      label: "Scenario 3 — New Client + Unmapped Analyte: H1 New Customer Onboarding & Guidance → No Defined Service → H2 'Ask Elements' Loop over WA/Email → Technical Coordinator fixes Fee/Min Wt → H3 Quote Sign-Off → Dispatched.",
-      nodes: ["N01", "N02", "N03", "N04", "N05", "N06", "N09", "N10", "N11", "N12", "N13", "N14", "N15"]
+      label: "Scenario 3 — New Client + Unfamiliar/Unmapped Product: H1 New Customer Onboarding & Guidance → AI auto-finds nearest category & basic common tests → H2 'Ask Elements' Loop over WA/Email → Technical Coordinator approves Fee/Min Wt → H3 Quote Sign-Off → Dispatched.",
+      nodes: ["N01", "N02", "N03", "N04", "N05", "N06", "N07", "N09", "N10", "N11", "N12", "N13", "N14", "N15"]
     },
     followup_rev: {
-      label: "Scenario 4 — 3-Day Follow-Up → Revision (v2) → Acceptance: Day-3 Temporal Nudge triggers client reply asking to tweak parameters → Immutable v2 (FQLAB/xxxx/26-R1) generated → Client Accepts → Synced to QLIMS 5.0.",
-      nodes: ["N14", "N16", "N17", "N07", "N08", "N10", "N11", "N13", "N15"]
+      label: "Scenario 4 — 3-Day Follow-Up → Edit Tests → Revision (v2) → Acceptance → Samples → Payment → Thank-You: Day-3 Temporal Nudge triggers client reply asking to tweak parameters → Immutable v2 (FQLAB/xxxx/26-R1) generated → Client Accepts → Sample requirement requested → Razorpay payment for the approved total → Order confirmed & thank-you → Live dashboard + QLIMS handoff.",
+      nodes: ["N14", "N16", "N17", "N07", "N10", "N11", "N13", "N14", "N08", "N21", "N22", "N23", "N15"]
+    },
+    quote_rejected: {
+      label: "Scenario 5 — Quote Rejected (Price / Service / Other) → AI Negotiation → H5 Direct Counter-Quote → Re-sent → Samples → Payment → Thank-You: AI asks the reason and prepares the negotiation brief, Admin approves/counter-offers in H5, and the approved counter-quote is dispatched DIRECTLY via N14 (no rebuild). If the counter-quote is rejected, the reason returns to H5 with full context memory. On acceptance: samples → Razorpay → thank-you → live dashboard.",
+      nodes: ["N13", "N14", "N16", "N17", "N19", "N20", "N08", "N21", "N22", "N23", "N15"]
+    },
+    accepted_payment: {
+      label: "Scenario 6 — Quote Accepted → Client Package/Sample Confirmation → Razorpay Payment (last approved total) → Order Confirmed & Thank-You → Live Admin Dashboard: the customer confirms package details and required samples, pays the exact approved quotation total through Razorpay, receives a WhatsApp/Email thank-you with receipt, and the admin dashboard updates order/sample/payment status live.",
+      nodes: ["N13", "N14", "N17", "N08", "N21", "N22", "N23", "N15"]
     }
   };
 
@@ -1244,9 +1336,12 @@
   }
   function fitView() {
     const ww = workspace.clientWidth, wh = workspace.clientHeight;
-    scale = Math.min(1.0, Math.max(0.45, Math.min((ww - 36) / 2290, (wh - 54) / 840)));
-    panX = Math.max(14, (ww - 2280 * scale) / 2);
-    panY = Math.max(28, (wh - 760 * scale) / 2);
+    const rects = Object.values(nodeRects);
+    const contentW = Math.max(...STAGES.map(s => s.x + s.w), ...rects.map(r => r.x + r.w)) + 40;
+    const contentH = Math.max(780, ...rects.map(r => r.y + r.h)) + 60;
+    scale = Math.min(1.0, Math.max(0.45, Math.min((ww - 36) / contentW, (wh - 54) / contentH)));
+    panX = Math.max(14, (ww - contentW * scale) / 2);
+    panY = Math.max(28, (wh - contentH * scale) / 2);
     renderTransform();
   }
   function focusStage(st) {

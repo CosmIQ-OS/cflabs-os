@@ -602,7 +602,7 @@
       <div>
         <h4 style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin-bottom:7px;">The End-to-End Story (Left to Right: Stages S0 → S8)</h4>
         <div class="guide-steps">
-          <div class="guide-step"><span class="step-num">1</span><div><strong>S0–S1 (Inquiry &amp; Quote):</strong> Client messages on WhatsApp/Email. AI checks if they are an existing client (new clients go to Human Gate <strong>H1</strong>) and suggests <em>Standard / Suggestion / Basic</em> test packs. Unknown tests go to a lab coordinator (<strong>H2</strong>). System sends a GST PDF quote and sets an automatic <strong>3-day follow-up</strong>.</div></div>
+          <div class="guide-step"><span class="step-num">1</span><div><strong>S0–S1 (Inquiry &amp; Quote):</strong> Client messages on WhatsApp/Email. AI checks if they are an existing client (new clients go to Human Gate <strong>H1</strong>) and suggests <em>Standard / Custom / Basic</em> test packs. Unknown tests go to a lab coordinator (<strong>H2</strong>). System sends a GST PDF quote and sets an automatic <strong>3-day follow-up</strong>.</div></div>
           <div class="guide-step"><span class="step-num">2</span><div><strong>S2–S3 (Sample Arrival &amp; Routing):</strong> Physical sample arrives (or a field sampler collects water/effluent). AI scans the paper form (OCR) and checks if sample weight meets the minimum (e.g., ≥ 100g; otherwise <strong>H3</strong>). Barcodes are printed and samples are routed to qualified lab benches.</div></div>
           <div class="guide-step"><span class="step-num">3</span><div><strong>S4–S5 (Testing &amp; Safety Checks):</strong> Lab instruments send raw data automatically through an on-prem Edge Gateway. Strict software formulas run the math (zero AI math!). Quality rules + Anomaly AI flag dangerous or unusual results to Human Gate <strong>H4</strong>.</div></div>
           <div class="guide-step"><span class="step-num">4</span><div><strong>S6–S7 (Approval &amp; Report):</strong> Supervisors audit exceptions (<strong>H6</strong>), then an Authorized Scientist applies a legal digital signature (<strong>H7 — 100% mandatory</strong>). A QR-verified PDF Certificate of Analysis goes straight to the client's WhatsApp/Email.</div></div>
@@ -697,18 +697,18 @@
     {
       id: "N04", stage: "S1", type: "ai", code: "AI-02",
       title: "Regulatory & Historical RAG Recommender",
-      sub: "Maps Product → FSSAI (Standard) vs Non-FSSAI/BIS/KSPCB; retrieves 'How Handled Previously' → Standard / Suggestion / Basic tiers.",
+      sub: "Maps Product → FSSAI (Standard) vs Non-FSSAI/BIS/KSPCB; retrieves 'How Handled Previously' → Standard / Custom / Basic tiers.",
       x: 358, y: 100, sla: "τ ≥ 0.92", actor: "RAG Scoping AI",
       where: "PostgreSQL pgvector + BM25 Hybrid Search + Cross-Encoder",
       when: "Immediately after Customer Verification & Product extraction.",
       inputs: ["Business Type + Product + Test Reason", "Canonical Product/Parameter MDM", "Historical approved quotations (vector index)"],
-      outputs: ["Regulatory track (FSSAI / BIS / KSPCB)", "3 tiered bundles: [Standard], [Suggestion], [Basic]", "Previously Defined vs No Defined Service flag"],
+      outputs: ["Regulatory track (FSSAI / BIS / KSPCB)", "3 tiered bundles: [Standard], [Custom], [Basic]", "Previously Defined vs No Defined Service flag"],
       aiSpec: {
         model: "pgvector HNSW embeddings + BM25 + Cross-Encoder Reranker + Constrained JSON LLM",
         thresholds: "Auto-propose ≥ 0.92 | Coordinator review 0.75–0.91 | Unmapped/New Item → mandatory H2",
         guardrail: "Strict parameter_id foreign-key validation — AI cannot hallucinate parameters or modify canonical test fees."
       },
-      evidence: "Note 1 ('FSSAI Standard vs Non-FSSAI → Previously defined vs No defined service'), Note 2 ('How handle previously'), Note 3 ('[Standard] [Suggestion] [Basic]')."
+      evidence: "Note 1 ('FSSAI Standard vs Non-FSSAI → Previously defined vs No defined service'), Note 2 ('How handle previously'), Note 3 ('[Standard] [Custom] [Basic]')."
     },
     {
       id: "N05", stage: "S1", type: "hitl", code: "GATE H2",
