@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CFLabs OS (FQLABS) — Raw UI Wireframe Prototype (Admin + Director)</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --accent: #0f172a;
+    --accent-soft: #e2e8f0;
+    --blue: #0284c7;
+    --blue-bg: #f0f9ff;
+    --violet: #6d28d9;
+    --violet-bg: #f5f3ff;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --green: #047857;
+    --green-bg: #ecfdf5;
+    --radius: 8px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 13.5px; line-height: 1.45; }
+
+  /* App Shell */
+  .shell { display: grid; grid-template-columns: 248px 1fr; grid-template-rows: 54px 1fr; height: 100dvh; overflow: hidden; }
+
+  /* Topbar */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 16px; z-index: 30;
+  }
+  .tb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .menu-btn {
+    display: none; width: 34px; height: 34px; border: 1px solid var(--border-strong);
+    background: var(--surface); border-radius: 6px; font-size: 16px; cursor: pointer;
+  }
+  .logo {
+    width: 28px; height: 28px; border-radius: 6px; border: 1.5px solid var(--ink);
+    display: grid; place-items: center; font-weight: 800; font-size: 11px; flex-shrink: 0;
+  }
+  .tb-title { font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .wf-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 6px;
+    border: 1px dashed var(--border-strong); border-radius: 4px; color: var(--ink-3);
+    text-transform: uppercase; white-space: nowrap;
+  }
+
+  .role-switch {
+    display: inline-flex; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 3px; gap: 2px;
+  }
+  .role-btn {
+    border: none; background: transparent; padding: 5px 12px; border-radius: 5px;
+    font-size: 12px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap;
+  }
+  .role-btn.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+
+  .tb-right { display: flex; align-items: center; gap: 8px; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  }
+  .nav-group-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--ink-3);
+    text-transform: uppercase; letter-spacing: 0.06em; padding: 0 8px 6px;
+  }
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
+    padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: 500;
+    color: var(--ink-2); cursor: pointer; margin-bottom: 2px;
+  }
+  .nav-item:hover { background: var(--surface-2); color: var(--ink); }
+  .nav-item.active { background: var(--surface-2); border-color: var(--border-strong); color: var(--ink); font-weight: 700; }
+  .nav-count {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; padding: 1px 6px;
+    border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2);
+  }
+  .nav-count.warn { background: var(--amber-bg); border-color: #fde68a; color: var(--amber); }
+
+  .sidebar-foot {
+    margin-top: auto; padding: 10px; border: 1px dashed var(--border-strong);
+    border-radius: 7px; font-size: 11px; color: var(--ink-3); background: var(--bg);
+  }
+
+  /* Main Content */
+  .main { overflow-y: auto; padding: 18px 20px 40px; min-width: 0; }
+  .page-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .page-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .page-head p { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+
+  /* Reusable Wireframe Primitives */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .btn.primary:hover { background: #1e293b; }
+  .btn.sm { padding: 4px 9px; font-size: 11.5px; }
+  .btn.danger { border-color: #fca5a5; color: var(--red); background: var(--red-bg); }
+  .btn.success { border-color: #6ee7b7; color: var(--green); background: var(--green-bg); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .card-title { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .kpi-label { font-size: 11px; color: var(--ink-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; font-family: var(--mono); }
+  .kpi-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-strong);
+    background: var(--surface-2); color: var(--ink-2); white-space: nowrap;
+  }
+  .pill.sys { background: var(--blue-bg); border-color: #bae6fd; color: var(--blue); }
+  .pill.ai { background: var(--violet-bg); border-color: #ddd6fe; color: var(--violet); }
+  .pill.hitl { background: var(--amber-bg); border-color: #fde68a; color: var(--amber); }
+  .pill.ok { background: var(--green-bg); border-color: #a7f3d0; color: var(--green); }
+  .pill.err { background: var(--red-bg); border-color: #fecaca; color: var(--red); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; padding: 9px 12px; background: var(--surface-2);
+    border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--ink-3); white-space: nowrap;
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafcff; }
+
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong);
+    border-radius: 6px; font-family: inherit; font-size: 12.5px; background: var(--surface); color: var(--ink);
+  }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; overflow-x: auto; }
+  .tab {
+    padding: 8px 13px; border: none; border-bottom: 2px solid transparent; background: transparent;
+    font-size: 12.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap;
+  }
+  .tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+  /* Inbox Split Layout */
+  .inbox-grid { display: grid; grid-template-columns: 260px 1fr 290px; gap: 12px; min-height: 540px; }
+  .thread-item {
+    padding: 10px; border-bottom: 1px solid var(--border); cursor: pointer;
+  }
+  .thread-item:hover, .thread-item.active { background: var(--surface-2); }
+  .chat-box { display: flex; flex-direction: column; height: 540px; }
+  .chat-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+  .msg { max-width: 82%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); font-size: 12.5px; }
+  .msg.cust { align-self: flex-start; background: var(--surface); }
+  .msg.ai { align-self: flex-end; background: var(--violet-bg); border-color: #ddd6fe; }
+  .msg.admin { align-self: flex-end; background: var(--blue-bg); border-color: #bae6fd; }
+  .msg-meta { font-size: 10px; color: var(--ink-3); margin-bottom: 3px; font-family: var(--mono); }
+
+  .callout {
+    padding: 10px 12px; border-radius: 6px; border: 1px dashed var(--border-strong);
+    background: var(--surface-2); font-size: 12px; color: var(--ink-2);
+  }
+  .callout.warn { background: var(--amber-bg); border-color: #fcd34d; color: #78350f; }
+  .callout.info { background: var(--blue-bg); border-color: #7dd3fc; color: #0c4a6e; }
+
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 90;
+    background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px;
+    font-size: 12.5px; font-weight: 600; display: none; box-shadow: 0 8px 24px rgba(15,23,42,0.25);
+  }
+  .toast.show { display: block; }
+
+  /* Modal (Customer WhatsApp / Razorpay Preview) */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 70;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 12px; width: 420px; max-width: 100%;
+    max-height: 88dvh; overflow: hidden; display: flex; flex-direction: column;
+    border: 1px solid var(--border-strong); box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+  }
+  .modal-head {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .phone-body { padding: 14px; overflow-y: auto; background: #f3f4f6; display: flex; flex-direction: column; gap: 10px; }
+  .wa-bubble {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 12.5px;
+  }
+  .wa-bubble.out { background: #dcfce7; border-color: #bbf7d0; align-self: flex-end; max-width: 85%; }
+  .wa-opt {
+    display: block; width: 100%; text-align: left; margin-top: 6px; padding: 7px 10px;
+    border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .wa-opt:hover { background: var(--blue-bg); border-color: var(--blue); }
+
+  /* Mobile Backdrop + Breakpoints */
+  .nav-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 35; }
+  .nav-backdrop.open { display: block; }
+
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: 1fr; }
+    .menu-btn { display: grid; place-items: center; }
+    .wf-tag { display: none; }
+    .sidebar {
+      position: fixed; top: 54px; left: 0; bottom: 0; width: 264px; z-index: 40;
+      transform: translateX(-105%); transition: transform 0.2s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .main { padding: 14px 12px 48px; }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3, .grid-2, .inbox-grid { grid-template-columns: 1fr; }
+    .chat-box { height: 420px; }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .tb-title { font-size: 13px; }
+    .role-btn { padding: 5px 9px; font-size: 11.5px; }
+    .hide-sm { display: none; }
+    .main { overflow-x: hidden; }
+    .card, .msg { max-width: 100%; word-break: break-word; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="tb-left">
+      <button class="menu-btn" id="menuBtn" aria-label="Toggle Menu">☰</button>
+      <div class="logo">FQ</div>
+      <span class="tb-title">CFLabs OS</span>
+      <span class="wf-tag">Raw UI Wireframe</span>
+    </div>
+
+    <div class="role-switch" role="tablist" aria-label="User Role Switcher">
+      <button class="role-btn active" id="roleAdminBtn" data-role="admin">Admin<span class="hide-sm"> (Operations)</span></button>
+      <button class="role-btn" id="roleDirectorBtn" data-role="director">Director<span class="hide-sm"> (Oversight &amp; Audit)</span></button>
+    </div>
+
+    <div class="tb-right">
+      <button class="btn sm" id="previewCustBtn">📱 <span class="hide-sm">Customer View</span></button>
+    </div>
+  </header>
+
+  <div class="nav-backdrop" id="navBackdrop"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div id="navContainer"></div>
+    <div class="sidebar-foot" id="roleNote"></div>
+  </aside>
+
+  <main class="main" id="mainView"></main>
+</div>
+
+<!-- Customer Preview Modal -->
+<div class="modal-bg" id="custModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <strong style="font-size:13.5px;">Customer WhatsApp &amp; Razorpay Preview</strong>
+        <div style="font-size:11px;color:var(--ink-3);">Simulated client experience for Malabar Bakes Pvt Ltd</div>
+      </div>
+      <button class="btn sm" id="closeCustModal">✕</button>
+    </div>
+    <div class="tabs" style="margin:0;padding:0 12px;background:var(--surface);">
+      <button class="tab active" data-cstep="tier">1. Tier Pick</button>
+      <button class="tab" data-cstep="quote">2. Quote / Reject</button>
+      <button class="tab" data-cstep="pay">3. Sample &amp; Razorpay</button>
+    </div>
+    <div class="phone-body" id="custModalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  // ===== SHARED REALISTIC FQLABS STATE =====
+  // Every Admin action mutates this state AND logs to auditLog + adminActivity so Director sees it live!
+  const state = {
+    role: "admin", // "admin" | "director"
+    screen: "inbox",
+    hitlFilter: "ALL",
+    selectedThreadId: "T1",
+    quoteTab: "details",
+    custStep: "tier",
+
+    threads: [
+      {
+        id: "T1", customer: "Malabar Bakes Pvt Ltd", contact: "Anoop Nair (+91 98470 11223)", channel: "WhatsApp",
+        status: "AI_ACTIVE", customerType: "Existing", product: "BAKERY AND CONFECTIONARY [013]",
+        track: "FSSAI (Standard)", tier: "Custom", refNo: "FQLAB/5291/26", confidence: 0.94,
+        messages: [
+          { from: "cust", who: "Anoop Nair (WA)", time: "10:12", text: "Hi, need FSSAI testing for our new butter rusk & biscuits before renewal. Also check 2-Chloro-Ethanol." },
+          { from: "ai", who: "Enquiry AI (c=0.94)", time: "10:12", text: "Verified Existing Customer (Code: CUST-0412, Kerala GSTIN). Mapped product to BAKERY AND CONFECTIONARY [013]. What is the testing reason — FSSAI renewal or export?" },
+          { from: "cust", who: "Anoop Nair (WA)", time: "10:14", text: "FSSAI renewal. Please suggest Standard vs Custom options." },
+          { from: "ai", who: "Enquiry AI (RAG)", time: "10:14", text: "Based on your previous quote FQLAB/5108/26, here are 3 tiers: [Standard] FSSAI Bakery Core (4 tests) • [Custom] Core + 2-Chloro-Ethanol (5 tests) • [Basic] Moisture + Acid Insoluble Ash (2 tests). Pricing will be sent in formal quote PDF." }
+        ]
+      },
+      {
+        id: "T2", customer: "GreenLeaf Ayurveda (NEW)", contact: "Dr. Meera Menon (+91 94461 88990)", channel: "WhatsApp",
+        status: "HITL_H1", customerType: "New", product: "AYURVEDIC PRODUCTS [021]",
+        track: "Non-FSSAI (AYUSH)", tier: "Custom", refNo: "PENDING", confidence: 0.68,
+        messages: [
+          { from: "cust", who: "Dr. Meera (WA)", time: "10:25", text: "Hello, we are a new Ayurvedic unit in Thrissur. Need heavy metals & microbial load test for herbal choornam." },
+          { from: "ai", who: "Enquiry AI (Handoff → H1)", time: "10:25", text: "Thanks Dr. Meera! Since this is your first enquiry with FQLAB, our coordinator is verifying your business & GST details and will guide you shortly." }
+        ]
+      },
+      {
+        id: "T3", customer: "Kochi Infra Builders", contact: "Sajith K (sajith@kochiinfra.in)", channel: "Email",
+        status: "HITL_H5", customerType: "Existing", product: "CONSTRUCTION WATER [CNW]",
+        track: "Non-FSSAI (IS 456)", tier: "Standard", refNo: "FQLAB/5288/26", confidence: 0.96,
+        messages: [
+          { from: "cust", who: "Sajith K (Email)", time: "09:40", text: "Quote FQLAB/5288/26 total ₹6,490 is slightly high for 3 borewell samples. Can we do ₹5,500?" },
+          { from: "ai", who: "Negotiation AI → H5", time: "09:41", text: "Logged Pricing rejection (Round 1/3). Current: ₹6,490 vs Target: ₹5,500 (-15.2%). Routed to Admin H5 Negotiation Desk." }
+        ]
+      }
+    ],
+
+    hitlQueue: [
+      {
+        id: "HITL-101", gate: "H1", sla: "11m left", status: "PENDING",
+        title: "New Customer Onboarding — GreenLeaf Ayurveda",
+        ref: "New Prospect", customer: "GreenLeaf Ayurveda, Thrissur (Kerala)",
+        summary: "Unmatched phone +91 94461 88990. GSTIN 32AABCG4412K1Z9 validated via GSTN API (State 32 → SGST 9% + CGST 9%). Needs Admin confirmation & Guidance reply.",
+        actionLabel: "Verify & Onboard Customer"
+      },
+      {
+        id: "HITL-102", gate: "H2", sla: "1h 25m left", status: "PENDING",
+        title: "Unmapped / Custom Analyte — 2-Chloro-Ethanol in Spice Premix",
+        ref: "FQLAB/5292/26", customer: "SpiceRoute Exports",
+        summary: "Client requested custom Ethylene Oxide + 2-Chloro-Ethanol combo not in standard bundle. Needs Min Wt (250 GM), Min Days (5d), and Std Fee (₹2,200) fixed.",
+        actionLabel: "Fix Elements & Promote Fee"
+      },
+      {
+        id: "HITL-103", gate: "H3", sla: "22m left", status: "PENDING",
+        title: "Commercial Sign-Off — Field Sampling Expense + 5% Discount",
+        ref: "FQLAB/5291/26-v1", customer: "Malabar Bakes Pvt Ltd",
+        summary: "Subtotal ₹2,575 + Sampling & Travelling ₹800 − Discount 5% + SGST 9% + CGST 9% = ₹3,832. Requires Admin commercial sign-off before PDF dispatch.",
+        actionLabel: "Approve & Send Quote PDF"
+      },
+      {
+        id: "HITL-104", gate: "H5", sla: "18m left", status: "PENDING",
+        title: "Negotiation Round 1/3 — Pricing Rejection (Target ₹5,500)",
+        ref: "FQLAB/5288/26", customer: "Kochi Infra Builders",
+        summary: "Rejection Category: PRICING. Current Total ₹6,490 vs Client Target ₹5,500 (15.2% gap). Counter option: approve 10% discount → ₹5,841 (direct dispatch, skips rebuild).",
+        actionLabel: "Approve Counter-Quote (₹5,841)"
+      },
+      {
+        id: "HITL-105", gate: "H4", sla: "Day 6", status: "PENDING",
+        title: "Day-6 Warm Lead Escalation — Silent After 3-Day Nudge",
+        ref: "FQLAB/5279/26-v1", customer: "Travancore Coffee Roasters",
+        summary: "Quote ₹4,130 (Coffee & Cocoa Products [012]) read on WhatsApp 3 days ago after automated 72h follow-up. No reply yet — needs human callback.",
+        actionLabel: "Log Sales Callback"
+      }
+    ],
+
+    quotations: [
+      { ref: "FQLAB/5291/26", ver: "v1", customer: "Malabar Bakes Pvt Ltd", product: "BAKERY [013]", tier: "Custom", minWt: "250 GM", minDays: "3d", total: 3832, status: "PENDING_H3", followup: "Not sent yet" },
+      { ref: "FQLAB/5288/26", ver: "v1", customer: "Kochi Infra Builders", product: "CONSTRUCTION WATER [CNW]", tier: "Standard", minWt: "2 LTR", minDays: "4d", total: 6490, status: "NEGOTIATING_H5", followup: "Round 1/3 active" },
+      { ref: "FQLAB/5285/26", ver: "v2", customer: "Arogya Dairy Foods", product: "CANNED & PROCESSED FOODS [053]", tier: "Standard", minWt: "300 GM", minDays: "5d", total: 5192, status: "ACCEPTED", followup: "Converted → Order" },
+      { ref: "FQLAB/5279/26", ver: "v1", customer: "Travancore Coffee Roasters", product: "COFFEE & COCOA [012]", tier: "Basic", minWt: "150 GM", minDays: "3d", total: 4130, status: "SENT", followup: "Day 6 → Escalated H4" }
+    ],
+
+    orders: [
+      {
+        orderId: "ORD-2026-089", quoteRef: "FQLAB/5285/26-v2", customer: "Arogya Dairy Foods",
+        samples: "2 pouches • 300 GM • Lab Field Pickup (Ernakulam)",
+        amount: 5192, rzpStatus: "PAID", rzpId: "pay_P9xK2mL8qR1", orderStatus: "CONFIRMED", qlimsSync: "SYNCED"
+      },
+      {
+        orderId: "ORD-2026-090", quoteRef: "FQLAB/5281/26-v1", customer: "Kerala Cattle Feeds Ltd",
+        samples: "1 bag • 500 GM • Client Drop-Off",
+        amount: 2950, rzpStatus: "PENDING", rzpId: "plink_Q7aB4nM2wE", orderStatus: "AWAITING_PAYMENT", qlimsSync: "WAITING_PAY"
+      },
+      {
+        orderId: "ORD-2026-086", quoteRef: "FQLAB/5274/26-v1", customer: "Cochin Brews",
+        samples: "3 bottles • 750 ML • Courier",
+        amount: 7670, rzpStatus: "PAID", rzpId: "pay_P9wJ1kZ5tV8", orderStatus: "ACCESSED", qlimsSync: "SYNCED"
+      }
+    ],
+
+    customers: [
+      { code: "CUST-0412", name: "Malabar Bakes Pvt Ltd", type: "Bakery", gstin: "32AABCM9910F1Z2", taxMode: "SGST 9% + CGST 9%", quotes: 6, status: "VERIFIED" },
+      { code: "CUST-0389", name: "Kochi Infra Builders", type: "Construction", gstin: "32AAACK7721E1Z4", taxMode: "SGST 9% + CGST 9%", quotes: 4, status: "VERIFIED" },
+      { code: "CUST-0501", name: "SpiceRoute Exports", type: "Exporter (TN)", gstin: "33AADCS1102H1Z8", taxMode: "IGST 18%", quotes: 2, status: "VERIFIED" },
+      { code: "PENDING", name: "GreenLeaf Ayurveda", type: "Ayurvedic / Medical", gstin: "32AABCG4412K1Z9", taxMode: "SGST 9% + CGST 9%", quotes: 0, status: "NEW_H1" }
+    ],
+
+    catalog: [
+      { product: "BAKERY AND CONFECTIONARY [013]", param: "ACID INSOLUBLE ASH", unit: "%", minDays: 3, minWt: "100 GM", fee: 440, note: "Canonical" },
+      { product: "BAKERY AND CONFECTIONARY [013]", param: "ACID INSOLUBLE ASH (ON DRY BASIS)", unit: "%", minDays: 3, minWt: "100 GM", fee: 440, note: "Deduplicated (2 legacy QLIMS aliases merged)" },
+      { product: "BAKERY AND CONFECTIONARY [013]", param: "2-CHLORO-ETHANOL-1", unit: "mg/kg", minDays: 5, minWt: "100 GM", fee: 1000, note: "Canonical" },
+      { product: "BAKERY AND CONFECTIONARY [013]", param: "ACIDITY OF EXTRACTED FAT", unit: "%", minDays: 3, minWt: "100 GM", fee: 750, note: "Canonical" },
+      { product: "CONSTRUCTION WATER [CNW]", param: "ACIDITY (AS CACO3)", unit: "mg/L", minDays: 3, minWt: "1 LTR", fee: 385, note: "Canonical" }
+    ],
+
+    builder: {
+      customer: "Malabar Bakes Pvt Ltd (CUST-0412)", gstMode: "INTRA", samplingBy: "Lab Field Sampler",
+      deliveryMode: "WhatsApp + Email", location: "Kozhikode", discountPct: 5, travelExpense: 800,
+      items: [
+        { name: "ACID INSOLUBLE ASH", unit: "%", minDays: 3, minWt: 100, fee: 440 },
+        { name: "2-CHLORO-ETHANOL-1", unit: "mg/kg", minDays: 5, minWt: 100, fee: 1000 },
+        { name: "ACIDITY OF EXTRACTED FAT", unit: "%", minDays: 3, minWt: 100, fee: 750 },
+        { name: "ACIDITY (AS CACO3)", unit: "mg/L", minDays: 2, minWt: 50, fee: 385 }
+      ]
+    },
+
+    adminActivity: [
+      { time: "10:18", admin: "Rajitha TR (Admin)", gate: "H3", action: "Reviewed draft quote FQLAB/5291/26-v1 with 5% discount & ₹800 travel sundry", ref: "FQLAB/5291/26" },
+      { time: "09:52", admin: "Rajitha TR (Admin)", gate: "SYS", action: "Verified Razorpay webhook payment.captured (₹5,192) → Order ORD-2026-089 CONFIRMED", ref: "ORD-2026-089" },
+      { time: "09:30", admin: "Rajitha TR (Admin)", gate: "H2", action: "Mapped Custom Ayurvedic parameter set for SpiceRoute Exports", ref: "FQLAB/5292/26" }
+    ],
+
+    auditLog: [
+      { ts: "2026-12-02 10:14:08", actor: "AI-03b (RAG)", gate: "AUTO", entity: "FQLAB/5291/26", diff: "Tier proposed: [Standard / Custom / Basic] (c=0.94)", reason: "Matched historical FQLAB/5108/26", hash: "sha256:9a4f...e12b" },
+      { ts: "2026-12-02 09:52:11", actor: "Razorpay Webhook", gate: "SYS", entity: "ORD-2026-089", diff: "status: AWAITING_PAYMENT → PAID → CONFIRMED", reason: "HMAC verified pay_P9xK2mL8qR1 (₹5,192)", hash: "sha256:7c1d...804a" },
+      { ts: "2026-12-02 09:41:02", actor: "AI-04 (Negotiation)", gate: "H5", entity: "FQLAB/5288/26", diff: "rejection_category: PRICING, target: ₹5,500", reason: "Routed to Admin H5 (Round 1/3)", hash: "sha256:3b8e...4f91" },
+      { ts: "2026-12-01 16:05:44", actor: "Rajitha TR (Admin)", gate: "MDM", entity: "TAX-KFC-1", diff: "is_active: true → false (valid_to: 2021-08-01)", reason: "Retired abolished Kerala Flood Cess 1%", hash: "sha256:1d0c...aa77" }
+    ]
+  };
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._tid);
+    showToast._tid = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  function recordAdminAction(gate, entity, action, diff, reason) {
+    const now = new Date();
+    const hhmm = now.toTimeString().slice(0, 5);
+    const fullTs = `2026-12-02 ${now.toTimeString().slice(0, 8)}`;
+    const hash = "sha256:" + Math.random().toString(16).slice(2, 6) + "..." + Math.random().toString(16).slice(2, 6);
+    state.adminActivity.unshift({ time: hhmm, admin: "Rajitha TR (Admin)", gate, action, ref: entity });
+    state.auditLog.unshift({ ts: fullTs, actor: "Rajitha TR (Admin)", gate, entity, diff, reason, hash });
+  }
+
+  // ===== NAVIGATION CONFIG =====
+  const NAV_ADMIN = [
+    { group: "Operations (Admin)", items: [
+      { id: "inbox", label: "Unified Inbox (Chat + DB)", count: () => state.threads.length },
+      { id: "hitl", label: "HITL Approvals (H1–H5)", count: () => state.hitlQueue.filter(h => h.status === "PENDING").length, warn: true },
+      { id: "builder", label: "Quotation Builder" },
+      { id: "quotes", label: "Quotations & 3-Day Timer", count: () => state.quotations.length },
+      { id: "orders", label: "Samples & Razorpay Orders", count: () => state.orders.length }
+    ]},
+    { group: "Master Data", items: [
+      { id: "customers", label: "Customers & Onboarding" },
+      { id: "catalog", label: "Catalog & Tax Rules (MDM)" }
+    ]}
+  ];
+
+  const NAV_DIRECTOR = [
+    { group: "Director Oversight", items: [
+      { id: "dir_overview", label: "Executive Overview & KPIs" },
+      { id: "dir_activity", label: "Admin Activity Feed", count: () => state.adminActivity.length },
+      { id: "dir_audit", label: "Immutable Audit Logs", count: () => state.auditLog.length }
+    ]},
+    { group: "Read-Only Drill-Down", items: [
+      { id: "quotes", label: "All Quotations & H5 Rounds" },
+      { id: "orders", label: "Live Razorpay Orders" }
+    ]}
+  ];
+
+  function renderNav() {
+    const groups = state.role === "admin" ? NAV_ADMIN : NAV_DIRECTOR;
+    const html = groups.map(g => `
+      <div>
+        <div class="nav-group-label">${g.group}</div>
+        ${g.items.map(it => {
+          const c = it.count ? it.count() : null;
+          return `<button class="nav-item ${state.screen === it.id ? "active" : ""}" data-nav="${it.id}">
+            <span>${it.label}</span>
+            ${c !== null ? `<span class="nav-count ${it.warn && c > 0 ? "warn" : ""}">${c}</span>` : ""}
+          </button>`;
+        }).join("")}
+      </div>
+    `).join("");
+    document.getElementById("navContainer").innerHTML = html;
+    document.getElementById("roleNote").innerHTML = state.role === "admin"
+      ? `<strong>Role: Admin (Rajitha TR)</strong><br/>Full operational control over Inbox, H1–H5 approvals, Quotations, Samples &amp; Orders. Every action is logged for the Director.`
+      : `<strong>Role: Director (Oversight)</strong><br/>Read-only audit visibility into every Admin action, discount approval, H5 negotiation round, Razorpay settlement &amp; SHA-256 audit chain.`;
+
+    document.querySelectorAll("[data-nav]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.screen = btn.dataset.nav;
+        closeMobileNav();
+        renderAll();
+      });
+    });
+  }
+
+  // ===== SCREEN RENDERERS =====
+  function renderInbox() {
+    const t = state.threads.find(x => x.id === state.selectedThreadId) || state.threads[0];
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Unified Inbox (WhatsApp + Email + DB)</h2>
+          <p>Live Enquiry AI intake behind Pricing Firewall with 1-click Admin takeover &amp; "ask elements" replies.</p>
+        </div>
+        <div class="row">
+          <button class="btn sm" id="btnTakeover">✋ Take Over Thread</button>
+          <button class="btn sm primary" id="btnGoBuilder">Open in Quote Builder →</button>
+        </div>
+      </div>
+      <div class="inbox-grid">
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="padding:10px 12px;border-bottom:1px solid var(--border);font-weight:700;font-size:12px;">Active Enquiries (${state.threads.length})</div>
+          ${state.threads.map(th => `
+            <div class="thread-item ${th.id === t.id ? "active" : ""}" data-thread="${th.id}">
+              <div class="row" style="justify-content:space-between;margin-bottom:3px;">
+                <strong style="font-size:12.5px;">${th.customer}</strong>
+                <span class="pill ${th.status.startsWith("HITL") ? "hitl" : "ai"}">${th.status}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-3);">${th.channel} • ${th.product}</div>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card chat-box" style="padding:0;overflow:hidden;">
+          <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>${t.customer}</strong>
+              <div style="font-size:11px;color:var(--ink-3);">${t.contact} • ${t.channel}</div>
+            </div>
+            <span class="pill ai">AI Conf: ${t.confidence}</span>
+          </div>
+          <div class="chat-msgs">
+            ${t.messages.map(m => `
+              <div class="msg ${m.from}">
+                <div class="msg-meta">${m.who} • ${m.time}</div>
+                <div>${m.text}</div>
+              </div>
+            `).join("")}
+          </div>
+          <div style="padding:10px;border-top:1px solid var(--border);display:flex;gap:8px;">
+            <input type="text" id="adminReplyInput" placeholder="Type Admin reply or 'ask elements' clarification..." />
+            <button class="btn primary sm" id="sendReplyBtn">Send</button>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-title">Extracted Enquiry Context <span class="pill sys">${t.customerType}</span></div>
+            <div class="stack" style="gap:7px;font-size:12px;">
+              <div><span style="color:var(--ink-3);">Product:</span> <strong>${t.product}</strong></div>
+              <div><span style="color:var(--ink-3);">Regulatory Track:</span> <strong>${t.track}</strong></div>
+              <div><span style="color:var(--ink-3);">Selected Tier:</span> <span class="pill">${t.tier}</span></div>
+              <div><span style="color:var(--ink-3);">Quote Ref:</span> <span class="pill sys">${t.refNo}</span></div>
+            </div>
+          </div>
+          <div class="callout info">
+            <strong>Pricing Firewall Active:</strong> Customer-facing AI can recommend <code>[Standard]</code>, <code>[Custom]</code>, and <code>[Basic]</code> test bundles, but cannot compute or quote prices in chat text.
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHitl() {
+    const gates = ["ALL", "H1", "H2", "H3", "H5", "H4"];
+    const items = state.hitlQueue.filter(h => state.hitlFilter === "ALL" || h.gate === state.hitlFilter);
+    return `
+      <div class="page-head">
+        <div>
+          <h2>HITL Approval Queue (H1–H5)</h2>
+          <p>Mandatory Admin checkpoints for New Customer Onboarding (H1), Unmapped/Custom Scoping (H2), Commercial Sign-Off (H3), Negotiation Counter-Offers (H5), and Day-6 Escalations (H4).</p>
+        </div>
+      </div>
+      <div class="tabs">
+        ${gates.map(g => {
+          const cnt = state.hitlQueue.filter(h => h.status === "PENDING" && (g === "ALL" || h.gate === g)).length;
+          return `<button class="tab ${state.hitlFilter === g ? "active" : ""}" data-hfilter="${g}">${g === "ALL" ? "All Gates" : "Gate " + g} (${cnt})</button>`;
+        }).join("")}
+      </div>
+      <div class="stack">
+        ${items.map(h => `
+          <div class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <div class="row">
+                <span class="pill hitl">GATE ${h.gate}</span>
+                <strong style="font-size:14px;">${h.title}</strong>
+                <span class="pill">${h.ref}</span>
+              </div>
+              <span class="pill ${h.status === "APPROVED" ? "ok" : "err"}">${h.status === "APPROVED" ? "APPROVED" : "SLA: " + h.sla}</span>
+            </div>
+            <p style="font-size:12.5px;color:var(--ink-2);margin-bottom:10px;">${h.summary}</p>
+            <div class="row" style="justify-content:space-between;">
+              <span style="font-size:11.5px;color:var(--ink-3);">Customer: <strong>${h.customer}</strong></span>
+              ${h.status === "PENDING" ? `
+                <div class="row">
+                  <button class="btn sm" data-hask="${h.id}">Ask Customer (WA)</button>
+                  <button class="btn sm primary" data-happrove="${h.id}">${h.actionLabel}</button>
+                </div>
+              ` : `<span class="pill ok">✓ Action logged to Director Audit Trail</span>`}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function renderBuilder() {
+    const b = state.builder;
+    const subtotal = b.items.reduce((s, i) => s + i.fee, 0);
+    const discountAmt = Math.round(subtotal * (b.discountPct / 100));
+    const taxable = subtotal - discountAmt + Number(b.travelExpense);
+    const sgst = b.gstMode === "INTRA" ? Math.round(taxable * 0.09) : 0;
+    const cgst = b.gstMode === "INTRA" ? Math.round(taxable * 0.09) : 0;
+    const igst = b.gstMode === "INTER" ? Math.round(taxable * 0.18) : 0;
+    const grandTotal = taxable + sgst + cgst + igst;
+    const totalWt = b.items.reduce((s, i) => s + i.minWt, 0);
+    const maxDays = Math.max(...b.items.map(i => i.minDays));
+
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Quotation Builder &amp; Live PDF Preview</h2>
+          <p>Modernized 3-tab Lakshya QLIMS Quotation workflow with deterministic GST, Min Wt/Days calculation, and immutable versioning.</p>
+        </div>
+        <div class="row">
+          <button class="btn sm primary" id="saveSendQuoteBtn">Save Immutable v1 &amp; Send (WA/Email)</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="tabs">
+            <button class="tab ${state.quoteTab === "details" ? "active" : ""}" data-qtab="details">1. Quotation Details</button>
+            <button class="tab ${state.quoteTab === "products" ? "active" : ""}" data-qtab="products">2. Products &amp; Parameters</button>
+            <button class="tab ${state.quoteTab === "sundries" ? "active" : ""}" data-qtab="sundries">3. Bill Sundries &amp; GST</button>
+          </div>
+
+          ${state.quoteTab === "details" ? `
+            <div class="grid-2">
+              <label class="field">Ref No (Auto)<input type="text" value="FQLAB/5291/26-v1" readonly /></label>
+              <label class="field">Customer<input type="text" value="${b.customer}" readonly /></label>
+              <label class="field">Sampling By<select id="bSampling"><option ${b.samplingBy==="Lab Field Sampler"?"selected":""}>Lab Field Sampler</option><option ${b.samplingBy==="Client Drop-Off"?"selected":""}>Client Drop-Off</option></select></label>
+              <label class="field">Delivery Mode<input type="text" value="${b.deliveryMode}" readonly /></label>
+              <label class="field">Location<input type="text" value="${b.location}" readonly /></label>
+              <label class="field">GST Routing<select id="bGstMode"><option value="INTRA" ${b.gstMode==="INTRA"?"selected":""}>Intra-State Kerala (SGST 9% + CGST 9%)</option><option value="INTER" ${b.gstMode==="INTER"?"selected":""}>Inter-State (IGST 18%)</option></select></label>
+            </div>
+          ` : state.quoteTab === "products" ? `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Parameter</th><th>Unit</th><th>Min Days</th><th>Min Wt</th><th>Std Fee (₹)</th></tr></thead>
+                <tbody>
+                  ${b.items.map(it => `<tr><td><strong>${it.name}</strong></td><td>${it.unit}</td><td>${it.minDays}d</td><td>${it.minWt} GM</td><td>₹${it.fee}</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="grid-2">
+              <label class="field">Discount (%) — triggers H3 if > 0%<input type="number" id="bDisc" min="0" max="25" value="${b.discountPct}" /></label>
+              <label class="field">Sampling &amp; Travelling Expense (₹)<input type="number" id="bTravel" min="0" step="100" value="${b.travelExpense}" /></label>
+            </div>
+            <div class="callout warn" style="margin-top:12px;">
+              <strong>Legacy Tax Guardrail:</strong> Abolished <code>KFC @1%</code> (Kerala Flood Cess) is automatically disabled by effective-dated <code>tax_rules</code>.
+            </div>
+          `}
+        </div>
+
+        <div class="card" style="background:#fcfcfd;">
+          <div class="card-title">Live Quotation Preview (FQLAB/5291/26-v1) <span class="pill ok">Deterministic Math</span></div>
+          <div style="font-size:12px;color:var(--ink-2);border:1px solid var(--border);border-radius:6px;padding:12px;background:#fff;">
+            <div class="row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px;">
+              <div><strong>FQLAB AND RESEARCH CENTRE</strong><br/><span style="color:var(--ink-3);font-size:11px;">ISO/IEC 17025 (NABL) • FSSAI • KSPCB</span></div>
+              <div style="text-align:right;font-family:var(--mono);font-size:11px;">Ref: FQLAB/5291/26-v1<br/>Min Wt: ${totalWt} GM • TAT: ${maxDays} Days</div>
+            </div>
+            <div class="stack" style="gap:5px;">
+              <div class="row" style="justify-content:space-between;"><span>Parameters Subtotal (${b.items.length} tests)</span><strong>₹${subtotal}</strong></div>
+              <div class="row" style="justify-content:space-between;"><span>Discount (${b.discountPct}%)</span><span>− ₹${discountAmt}</span></div>
+              <div class="row" style="justify-content:space-between;"><span>Sampling &amp; Travelling Expense</span><span>₹${b.travelExpense}</span></div>
+              ${b.gstMode === "INTRA" ? `
+                <div class="row" style="justify-content:space-between;"><span>SGST @9%</span><span>₹${sgst}</span></div>
+                <div class="row" style="justify-content:space-between;"><span>CGST @9%</span><span>₹${cgst}</span></div>
+              ` : `<div class="row" style="justify-content:space-between;"><span>IGST @18%</span><span>₹${igst}</span></div>`}
+              <div class="row" style="justify-content:space-between;border-top:1.5px solid var(--ink);padding-top:8px;margin-top:4px;font-size:14px;">
+                <strong>Grand Total (Rounded)</strong><strong>₹${grandTotal}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderQuotes() {
+    const readOnly = state.role === "director";
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Quotations, H5 Negotiations &amp; 3-Day Follow-Up Tracker</h2>
+          <p>Immutable versioned quotation records (<code>v1 → v2</code>) with Temporal 72-hour follow-up status.${readOnly ? " (Director Read-Only View)" : ""}</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ref No</th><th>Customer</th><th>Product &amp; Tier</th><th>Min Wt / TAT</th><th>Grand Total</th><th>Status</th><th>3-Day Follow-Up</th>${readOnly ? "" : "<th>Action</th>"}</tr></thead>
+          <tbody>
+            ${state.quotations.map(q => `
+              <tr>
+                <td><strong style="font-family:var(--mono);">${q.ref}-${q.ver}</strong></td>
+                <td>${q.customer}</td>
+                <td>${q.product} <span class="pill">${q.tier}</span></td>
+                <td>${q.minWt} • ${q.minDays}</td>
+                <td><strong>₹${q.total}</strong></td>
+                <td><span class="pill ${q.status==="ACCEPTED"?"ok":q.status.includes("H")?"hitl":"sys"}">${q.status}</span></td>
+                <td>${q.followup}</td>
+                ${readOnly ? "" : `<td><button class="btn sm" data-revise="${q.ref}">New Revision</button></td>`}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderOrders() {
+    const readOnly = state.role === "director";
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Sample Requirements &amp; Live Razorpay Orders</h2>
+          <p>Post-acceptance sample package confirmation, Razorpay Payment Link capture (strictly locked to last approved quote total), and QLIMS 5.0 handoff.</p>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div class="kpi"><div class="kpi-label">Razorpay Captured</div><div class="kpi-val">₹12,862</div><div class="kpi-sub">2 Paid • 1 Awaiting Payment</div></div>
+        <div class="kpi"><div class="kpi-label">Active Sample Packages</div><div class="kpi-val">3</div><div class="kpi-sub">1 Lab Pickup • 1 Drop-Off • 1 Courier</div></div>
+        <div class="kpi"><div class="kpi-label">QLIMS 5.0 Bridge</div><div class="kpi-val">2 / 3</div><div class="kpi-sub">Idempotent sync healthy</div></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order ID</th><th>Quote Ref</th><th>Customer</th><th>Sample Requirement</th><th>Amount</th><th>Razorpay</th><th>Order Status</th><th>QLIMS Sync</th>${readOnly ? "" : "<th>Action</th>"}</tr></thead>
+          <tbody>
+            ${state.orders.map(o => `
+              <tr>
+                <td><strong style="font-family:var(--mono);">${o.orderId}</strong></td>
+                <td style="font-family:var(--mono);">${o.quoteRef}</td>
+                <td>${o.customer}</td>
+                <td>${o.samples}</td>
+                <td><strong>₹${o.amount}</strong></td>
+                <td><span class="pill ${o.rzpStatus==="PAID"?"ok":"hitl"}">${o.rzpStatus}</span><div style="font-size:10px;color:var(--ink-3);font-family:var(--mono);margin-top:2px;">${o.rzpId}</div></td>
+                <td><span class="pill sys">${o.orderStatus}</span></td>
+                <td><span class="pill ${o.qlimsSync==="SYNCED"?"ok":""}">${o.qlimsSync}</span></td>
+                ${readOnly ? "" : `<td>${o.rzpStatus==="PENDING" ? `<button class="btn sm primary" data-simpay="${o.orderId}">Simulate Paid</button>` : `<span style="color:var(--ink-3);font-size:11.5px;">Closed</span>`}</td>`}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderCustomers() {
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Customers &amp; Onboarding CRM</h2>
+          <p>Verified Existing customers + New prospects awaiting H1 GSTIN &amp; state-code approval.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Customer Code</th><th>Business Name</th><th>Business Type</th><th>GSTIN</th><th>Auto Tax Rule</th><th>Past Quotes</th><th>Status</th></tr></thead>
+          <tbody>
+            ${state.customers.map(c => `
+              <tr>
+                <td style="font-family:var(--mono);">${c.code}</td>
+                <td><strong>${c.name}</strong></td>
+                <td>${c.type}</td>
+                <td style="font-family:var(--mono);">${c.gstin}</td>
+                <td>${c.taxMode}</td>
+                <td>${c.quotes}</td>
+                <td><span class="pill ${c.status==="VERIFIED"?"ok":"hitl"}">${c.status}</span></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderCatalog() {
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Canonical Product, Parameter &amp; Tax Master (MDM)</h2>
+          <p>Clean master data deduplicated from Lakshya QLIMS 5.0 with effective-dated GST rules.</p>
+        </div>
+      </div>
+      <div class="callout info" style="margin-bottom:14px;">
+        <strong>Data Hygiene Summary:</strong> Merged duplicate legacy QLIMS parameter <code>ACID INSOLUBLE ASH (ON DRY BASIS)</code> into 1 canonical UUID with legacy alias mapping, and disabled abolished <code>KFC @1%</code>.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product Category</th><th>Canonical Parameter</th><th>Lab Unit</th><th>Min Days</th><th>Min Wt</th><th>Std Fee</th><th>MDM Status</th></tr></thead>
+          <tbody>
+            ${state.catalog.map(c => `
+              <tr>
+                <td>${c.product}</td>
+                <td><strong>${c.param}</strong></td>
+                <td>${c.unit}</td>
+                <td>${c.minDays}d</td>
+                <td>${c.minWt}</td>
+                <td><strong>₹${c.fee}</strong></td>
+                <td><span class="pill ok">${c.note}</span></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  // ===== DIRECTOR OVERSIGHT SCREENS =====
+  function renderDirectorOverview() {
+    const pendingHitl = state.hitlQueue.filter(h => h.status === "PENDING").length;
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Director Executive Overview</h2>
+          <p>High-level visibility into Admin operations, SLA adherence, discount governance, H5 negotiations, and Razorpay cash conversion.</p>
+        </div>
+        <span class="pill ok">Live Oversight Mode</span>
+      </div>
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="kpi"><div class="kpi-label">Razorpay Revenue (Today)</div><div class="kpi-val">₹12,862</div><div class="kpi-sub">100% matched to approved quotes</div></div>
+        <div class="kpi"><div class="kpi-label">Quote → Order Conversion</div><div class="kpi-val">68%</div><div class="kpi-sub">+19% lift from 3-day auto follow-up</div></div>
+        <div class="kpi"><div class="kpi-label">Open Admin HITL Queue</div><div class="kpi-val">${pendingHitl}</div><div class="kpi-sub">Across H1–H5 gates</div></div>
+        <div class="kpi"><div class="kpi-label">Avg Discount Granted</div><div class="kpi-val">6.2%</div><div class="kpi-sub">Within 10% Director policy cap</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Recent Admin Actions <button class="btn sm" data-jump-screen="dir_activity">View All →</button></div>
+          <div class="stack" style="gap:8px;">
+            ${state.adminActivity.slice(0, 4).map(a => `
+              <div style="border-bottom:1px solid var(--border);padding-bottom:7px;">
+                <div class="row" style="justify-content:space-between;">
+                  <strong>${a.admin}</strong>
+                  <span class="pill hitl">${a.gate} • ${a.time}</span>
+                </div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">${a.action}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Governance &amp; Compliance Health <button class="btn sm" data-jump-screen="dir_audit">Audit Log →</button></div>
+          <div class="stack" style="gap:8px;font-size:12.5px;">
+            <div class="row" style="justify-content:space-between;"><span>Pricing Firewall Breaches</span><span class="pill ok">0 violations</span></div>
+            <div class="row" style="justify-content:space-between;"><span>Payment Integrity (Quote = Razorpay)</span><span class="pill ok">100% verified</span></div>
+            <div class="row" style="justify-content:space-between;"><span>ISO 17025 §7.1 Versioned Quotes</span><span class="pill ok">Immutable</span></div>
+            <div class="row" style="justify-content:space-between;"><span>Audit Log Hash Chain</span><span class="pill ok">Intact (${state.auditLog.length} records)</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDirectorActivity() {
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Admin Activity Feed (Live Action Stream)</h2>
+          <p>Every approval, customer onboarding, counter-offer, chat takeover, and quote dispatch performed by Admin appears here in real time.</p>
+        </div>
+      </div>
+      <div class="callout info" style="margin-bottom:14px;">
+        <strong>Try it live:</strong> Switch to <strong>Admin (Operations)</strong> in the top bar, approve any H1–H5 task or send a quote, then switch back to <strong>Director</strong> — your action appears immediately at the top of this feed.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Admin Actor</th><th>Gate / Module</th><th>Reference</th><th>Action Performed</th></tr></thead>
+          <tbody>
+            ${state.adminActivity.map(a => `
+              <tr>
+                <td style="font-family:var(--mono);">${a.time}</td>
+                <td><strong>${a.admin}</strong></td>
+                <td><span class="pill hitl">${a.gate}</span></td>
+                <td style="font-family:var(--mono);">${a.ref}</td>
+                <td>${a.action}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderDirectorAudit() {
+    return `
+      <div class="page-head">
+        <div>
+          <h2>Immutable Audit &amp; Compliance Logs (ALCOA+ / ISO 17025 §7.1)</h2>
+          <p>Append-only, SHA-256 hash-chained log capturing every AI decision, Admin approval, before→after state diff, and Razorpay webhook.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Timestamp</th><th>Actor</th><th>Gate</th><th>Entity</th><th>Before → After Diff</th><th>Reason</th><th>Chain Hash</th></tr></thead>
+          <tbody>
+            ${state.auditLog.map(l => `
+              <tr>
+                <td style="font-family:var(--mono);font-size:11.5px;white-space:nowrap;">${l.ts}</td>
+                <td><strong>${l.actor}</strong></td>
+                <td><span class="pill ${l.gate==="AUTO"?"ai":l.gate==="SYS"?"sys":"hitl"}">${l.gate}</span></td>
+                <td style="font-family:var(--mono);">${l.entity}</td>
+                <td>${l.diff}</td>
+                <td>${l.reason}</td>
+                <td style="font-family:var(--mono);font-size:11px;color:var(--ink-3);">${l.hash}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  // ===== CUSTOMER PREVIEW MODAL =====
+  function renderCustModal() {
+    const body = document.getElementById("custModalBody");
+    document.querySelectorAll("[data-cstep]").forEach(t => t.classList.toggle("active", t.dataset.cstep === state.custStep));
+    if (state.custStep === "tier") {
+      body.innerHTML = `
+        <div class="wa-bubble out">Hi, need FSSAI testing for butter rusk &amp; 2-Chloro-Ethanol check.</div>
+        <div class="wa-bubble">
+          <strong>FQLAB Enquiry AI</strong><br/>
+          Matched <em>BAKERY AND CONFECTIONARY [013]</em>. Choose a test scope (exact pricing will be sent in your official PDF quotation):
+          <button class="wa-opt" data-pick="Standard">1. [Standard] FSSAI Bakery Core (4 tests • 200 GM • 3d)</button>
+          <button class="wa-opt" data-pick="Custom">2. [Custom] Core + 2-Chloro-Ethanol (5 tests • 250 GM • 5d)</button>
+          <button class="wa-opt" data-pick="Basic">3. [Basic] Moisture + Acid Insoluble Ash (2 tests • 100 GM • 3d)</button>
+        </div>
+      `;
+      body.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
+        state.custStep = "quote";
+        renderCustModal();
+      }));
+    } else if (state.custStep === "quote") {
+      body.innerHTML = `
+        <div class="wa-bubble">
+          <strong>📄 FQLAB_5291_26-v1.pdf</strong><br/>
+          Product: Bakery &amp; Confectionary [Custom]<br/>
+          Min Sample Weight: <strong>350 GM</strong> • Turnaround: <strong>5 Days</strong><br/>
+          Grand Total (incl. 18% GST): <strong>₹3,832</strong>
+          <button class="wa-opt" id="custAcceptBtn" style="background:var(--green-bg);border-color:#6ee7b7;color:var(--green);">✓ Accept Quote &amp; Confirm Sample Pickup</button>
+          <button class="wa-opt" id="custRejectBtn" style="background:var(--amber-bg);border-color:#fde68a;color:var(--amber);">✕ Reject / Negotiate (Pricing • Services • Other → H5)</button>
+        </div>
+      `;
+      document.getElementById("custAcceptBtn").addEventListener("click", () => { state.custStep = "pay"; renderCustModal(); });
+      document.getElementById("custRejectBtn").addEventListener("click", () => {
+        showToast("Negotiation request routed to Admin Gate H5 (Round 1/3)");
+      });
+    } else {
+      body.innerHTML = `
+        <div class="wa-bubble">
+          <strong>Sample Requirement Confirmed</strong><br/>
+          1 sealed pack (350 GM) • Lab Field Sampler pickup scheduled (Kozhikode).
+        </div>
+        <div class="wa-bubble" style="border-color:#93c5fd;background:#eff6ff;">
+          <strong>Razorpay Secure Checkout</strong><br/>
+          Order: <code>FQLAB/5291/26-v1</code><br/>
+          Locked Payable Total: <strong>₹3,832.00 INR</strong>
+          <button class="wa-opt" id="custPayNow" style="background:var(--ink);color:#fff;border-color:var(--ink);text-align:center;">Pay ₹3,832 via UPI / Card / NetBanking</button>
+        </div>
+      `;
+      document.getElementById("custPayNow").addEventListener("click", () => {
+        showToast("Payment captured → Order Confirmed & Thank-You sent on WhatsApp!");
+        document.getElementById("custModal").classList.remove("open");
+      });
+    }
+  }
+
+  // ===== MASTER RENDER & EVENTS =====
+  function renderMain() {
+    const m = document.getElementById("mainView");
+    const map = {
+      inbox: renderInbox,
+      hitl: renderHitl,
+      builder: renderBuilder,
+      quotes: renderQuotes,
+      orders: renderOrders,
+      customers: renderCustomers,
+      catalog: renderCatalog,
+      dir_overview: renderDirectorOverview,
+      dir_activity: renderDirectorActivity,
+      dir_audit: renderDirectorAudit
+    };
+    m.innerHTML = (map[state.screen] || renderInbox)();
+    bindScreenEvents();
+  }
+
+  function bindScreenEvents() {
+    document.querySelectorAll("[data-thread]").forEach(el => el.addEventListener("click", () => {
+      state.selectedThreadId = el.dataset.thread;
+      renderMain();
+    }));
+    const sendBtn = document.getElementById("sendReplyBtn");
+    if (sendBtn) sendBtn.addEventListener("click", () => {
+      const inp = document.getElementById("adminReplyInput");
+      if (!inp.value.trim()) return;
+      const t = state.threads.find(x => x.id === state.selectedThreadId);
+      t.messages.push({ from: "admin", who: "Rajitha TR (Admin)", time: "Now", text: inp.value.trim() });
+      recordAdminAction("INBOX", t.refNo, `Sent manual reply to ${t.customer}`, "channel: WA/Email", "Human guidance / ask elements");
+      showToast("Reply sent & logged to Director Activity Feed");
+      renderAll();
+    });
+    const takeBtn = document.getElementById("btnTakeover");
+    if (takeBtn) takeBtn.addEventListener("click", () => {
+      const t = state.threads.find(x => x.id === state.selectedThreadId);
+      t.status = "ADMIN_OWNED";
+      recordAdminAction("INBOX", t.refNo, `Took over conversation with ${t.customer} from Enquiry AI`, "owner: AI → Admin", "Manual intervention");
+      showToast("Thread handed over to Admin");
+      renderAll();
+    });
+    const goBuilder = document.getElementById("btnGoBuilder");
+    if (goBuilder) goBuilder.addEventListener("click", () => { state.screen = "builder"; renderAll(); });
+
+    document.querySelectorAll("[data-hfilter]").forEach(el => el.addEventListener("click", () => {
+      state.hitlFilter = el.dataset.hfilter;
+      renderMain();
+    }));
+    document.querySelectorAll("[data-happrove]").forEach(el => el.addEventListener("click", () => {
+      const item = state.hitlQueue.find(h => h.id === el.dataset.happrove);
+      item.status = "APPROVED";
+      recordAdminAction(item.gate, item.ref, `${item.actionLabel} — ${item.customer}`, `status: PENDING → APPROVED`, `${item.gate} Admin sign-off`);
+      showToast(`${item.gate} approved — logged to Director Audit Trail`);
+      renderAll();
+    }));
+    document.querySelectorAll("[data-hask]").forEach(el => el.addEventListener("click", () => {
+      const item = state.hitlQueue.find(h => h.id === el.dataset.hask);
+      recordAdminAction(item.gate, item.ref, `Sent 'ask elements' clarification to ${item.customer}`, "clarification_sent: true", "Awaiting client input");
+      showToast("Clarification prompt sent on WhatsApp");
+      renderAll();
+    }));
+
+    document.querySelectorAll("[data-qtab]").forEach(el => el.addEventListener("click", () => {
+      state.quoteTab = el.dataset.qtab;
+      renderMain();
+    }));
+    const bDisc = document.getElementById("bDisc");
+    if (bDisc) bDisc.addEventListener("input", e => { state.builder.discountPct = Number(e.target.value || 0); renderMain(); });
+    const bTravel = document.getElementById("bTravel");
+    if (bTravel) bTravel.addEventListener("input", e => { state.builder.travelExpense = Number(e.target.value || 0); renderMain(); });
+    const bGst = document.getElementById("bGstMode");
+    if (bGst) bGst.addEventListener("change", e => { state.builder.gstMode = e.target.value; renderMain(); });
+    const saveQuote = document.getElementById("saveSendQuoteBtn");
+    if (saveQuote) saveQuote.addEventListener("click", () => {
+      recordAdminAction("H3", "FQLAB/5291/26-v1", "Approved & dispatched Quotation PDF to Malabar Bakes Pvt Ltd (3-day timer started)", "status: DRAFT → SENT", "Standard commercial approval");
+      showToast("Quotation v1 stored immutably & dispatched via WhatsApp/Email!");
+      renderAll();
+    });
+
+    document.querySelectorAll("[data-simpay]").forEach(el => el.addEventListener("click", () => {
+      const o = state.orders.find(x => x.orderId === el.dataset.simpay);
+      o.rzpStatus = "PAID"; o.orderStatus = "CONFIRMED"; o.qlimsSync = "SYNCED";
+      recordAdminAction("PAY", o.orderId, `Razorpay payment captured (₹${o.amount}) → Order CONFIRMED & synced to QLIMS`, "status: AWAITING_PAYMENT → CONFIRMED", "Verified Razorpay webhook");
+      showToast(`${o.orderId} marked PAID & synced!`);
+      renderAll();
+    }));
+
+    document.querySelectorAll("[data-jump-screen]").forEach(el => el.addEventListener("click", () => {
+      state.screen = el.dataset.jumpScreen;
+      renderAll();
+    }));
+  }
+
+  function renderAll() {
+    document.getElementById("roleAdminBtn").classList.toggle("active", state.role === "admin");
+    document.getElementById("roleDirectorBtn").classList.toggle("active", state.role === "director");
+    renderNav();
+    renderMain();
+  }
+
+  // Role Switcher
+  document.getElementById("roleAdminBtn").addEventListener("click", () => {
+    state.role = "admin";
+    if (state.screen.startsWith("dir_")) state.screen = "inbox";
+    renderAll();
+  });
+  document.getElementById("roleDirectorBtn").addEventListener("click", () => {
+    state.role = "director";
+    if (!state.screen.startsWith("dir_") && state.screen !== "quotes" && state.screen !== "orders") state.screen = "dir_overview";
+    renderAll();
+  });
+
+  // Mobile Nav Drawer
+  const sidebar = document.getElementById("sidebar");
+  const navBackdrop = document.getElementById("navBackdrop");
+  function closeMobileNav() { sidebar.classList.remove("open"); navBackdrop.classList.remove("open"); }
+  document.getElementById("menuBtn").addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+    navBackdrop.classList.toggle("open");
+  });
+  navBackdrop.addEventListener("click", closeMobileNav);
+
+  // Customer Modal
+  const custModal = document.getElementById("custModal");
+  document.getElementById("previewCustBtn").addEventListener("click", () => {
+    state.custStep = "tier";
+    renderCustModal();
+    custModal.classList.add("open");
+  });
+  document.getElementById("closeCustModal").addEventListener("click", () => custModal.classList.remove("open"));
+  custModal.addEventListener("click", e => { if (e.target === custModal) custModal.classList.remove("open"); });
+  document.querySelectorAll("[data-cstep]").forEach(t => t.addEventListener("click", () => {
+    state.custStep = t.dataset.cstep;
+    renderCustModal();
+  }));
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
