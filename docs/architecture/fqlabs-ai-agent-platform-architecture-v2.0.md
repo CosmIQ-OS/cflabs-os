@@ -461,6 +461,10 @@ src/
 
 Each module exposes a narrow facade. Shared platform code contains no domain business decisions. Domain modules cannot import another domain's persistence internals.
 
+### 14.1 Repository Scaffold
+
+This structure is materialized in the branch as documentation-only boundaries. See [`src/ARCHITECTURE.md`](../../src/ARCHITECTURE.md) for the index, status legend, and current-to-target mapping. Every module and platform service has an `ARCHITECTURE.md` describing its ownership, public facade, events, hard rules, and migration notes. The scaffold contains **no implementation code**; existing files remain unchanged.
+
 ---
 
 ## 15. Delivery Sequence
