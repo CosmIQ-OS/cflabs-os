@@ -2,6 +2,11 @@ import { listCustomersWithContacts } from "@/modules/crm";
 import { getAppPool } from "@/shared/http";
 import { hasPermission } from "@/shared/scope";
 import { requireSessionContext } from "@/shared/session";
+import {
+  CONSENT_LABELS,
+  CUSTOMER_STATUS_LABELS,
+  humanize,
+} from "@/shared/ui-copy";
 
 export default async function CustomersPage() {
   const context = await requireSessionContext();
@@ -14,16 +19,17 @@ export default async function CustomersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Customers &amp; Contacts
+          Customers
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          Lab-scoped organizations, contacts, and per-channel marketing consent status.
+          Companies and people who have contacted the lab, with their permission
+          to receive WhatsApp and email messages.
         </p>
       </div>
 
       {customers.length === 0 ? (
         <p className="text-sm text-slate-500 border-t border-slate-200 pt-6">
-          No Customers recorded yet.
+          No customers yet. New enquiries will create customer records automatically.
         </p>
       ) : (
         <div className="divide-y divide-slate-200 border-t border-slate-200">
@@ -40,8 +46,8 @@ export default async function CustomersPage() {
                     </p>
                   )}
                 </div>
-                <span className="text-xs uppercase tracking-wider text-slate-500">
-                  {cust.status}
+                <span className="text-xs font-medium text-slate-500">
+                  {CUSTOMER_STATUS_LABELS[cust.status] ?? humanize(cust.status)}
                 </span>
               </div>
 
@@ -57,8 +63,14 @@ export default async function CustomersPage() {
                       {c.phoneE164 ? ` · ${c.phoneE164}` : ""}
                     </span>
                     <span className="text-slate-500">
-                      WhatsApp: <strong>{c.whatsappConsent}</strong> · Email:{" "}
-                      <strong>{c.emailConsent}</strong>
+                      WhatsApp:{" "}
+                      <strong>
+                        {CONSENT_LABELS[c.whatsappConsent] ?? humanize(c.whatsappConsent)}
+                      </strong>{" "}
+                      · Email:{" "}
+                      <strong>
+                        {CONSENT_LABELS[c.emailConsent] ?? humanize(c.emailConsent)}
+                      </strong>
                     </span>
                   </div>
                 ))}

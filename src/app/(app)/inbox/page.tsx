@@ -11,7 +11,7 @@ export default async function InboxPage() {
   if (!canRead) {
     return (
       <p className="text-sm text-slate-600">
-        Your role ({context.scope.role}) does not have access to the Inbox.
+        Your role ({context.scope.role}) does not have access to messages.
       </p>
     );
   }

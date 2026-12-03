@@ -20,7 +20,7 @@
  *   - Expose password hashes or plaintext Lab credentials.
  */
 
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
@@ -28,7 +28,13 @@ import {
   withLabTransaction,
   withSystemTransaction,
 } from "@/db/client";
-import { auditLogs, labs, sessions, users } from "@/db/schema";
+import {
+  auditLogs,
+  labs,
+  passwordResetTokens,
+  sessions,
+  users,
+} from "@/db/schema";
 import {
   ConflictError,
   NotFoundError,
@@ -36,18 +42,57 @@ import {
   ValidationError,
 } from "@/shared/errors";
 import {
+  generateResetToken,
   generateSessionToken,
+  hashPassword,
   hashSessionToken,
   verifyPassword,
 } from "@/shared/crypto";
 import { assertPermission, type LabScope, type UserRole } from "@/shared/scope";
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 export const loginInputSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(6),
 });
+
+export const registerLabInputSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(200),
+  labName: z.string().trim().min(2).max(120),
+  timezone: z.string().trim().min(2).default("Asia/Kolkata"),
+});
+
+export const forgotPasswordInputSchema = z.object({
+  email: z.string().trim().email(),
+});
+
+export const resetPasswordInputSchema = z.object({
+  token: z.string().trim().min(16),
+  password: z.string().min(8).max(200),
+});
+
+function slugifyLabName(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return slug || "lab";
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: unknown }).code === "23505"
+  );
+}
 
 export const provisionLabInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -153,6 +198,227 @@ export async function loginUser(
         },
       },
     };
+  });
+}
+
+export async function registerLab(
+  pool: Pool,
+  rawInput: unknown,
+): Promise<{ rawToken: string; context: AuthenticatedContext }> {
+  const parsed = registerLabInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError("Please provide valid account details", {
+      issues: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  const email = parsed.data.email.toLowerCase();
+  const passwordHash = hashPassword(parsed.data.password);
+
+  let result: { rawToken: string; context: AuthenticatedContext };
+  try {
+    result = await withSystemTransaction(pool, async (tx) => {
+      const existingUser = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      if (existingUser[0]) {
+        throw new ConflictError("An account with this email already exists");
+      }
+
+      const baseSlug = slugifyLabName(parsed.data.labName);
+      let slug = baseSlug;
+      for (let attempt = 2; attempt <= 50; attempt += 1) {
+        const existingLab = await tx
+          .select({ id: labs.id })
+          .from(labs)
+          .where(eq(labs.slug, slug))
+          .limit(1);
+        if (!existingLab[0]) break;
+        slug = `${baseSlug}-${attempt}`;
+      }
+
+      const insertedLabs = await tx
+        .insert(labs)
+        .values({
+          name: parsed.data.labName,
+          slug,
+          timezone: parsed.data.timezone,
+        })
+        .returning({
+          id: labs.id,
+          name: labs.name,
+          slug: labs.slug,
+          timezone: labs.timezone,
+        });
+      const lab = insertedLabs[0]!;
+
+      const insertedUsers = await tx
+        .insert(users)
+        .values({
+          labId: lab.id,
+          email,
+          passwordHash,
+          name: parsed.data.name,
+          role: "lab_admin",
+        })
+        .returning({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          role: users.role,
+        });
+      const user = insertedUsers[0]!;
+
+      const { rawToken, tokenHash } = generateSessionToken();
+      const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+      await tx.insert(sessions).values({
+        userId: user.id,
+        activeLabId: lab.id,
+        tokenHash,
+        expiresAt,
+      });
+
+      return {
+        rawToken,
+        context: {
+          scope: {
+            labId: lab.id,
+            actorId: user.id,
+            role: user.role,
+          },
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+          },
+          activeLab: {
+            id: lab.id,
+            name: lab.name,
+            slug: lab.slug,
+            timezone: lab.timezone,
+          },
+        },
+      };
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      throw new ConflictError("An account with this email already exists");
+    }
+    throw err;
+  }
+
+  try {
+    await withLabTransaction(pool, { labId: result.context.activeLab.id }, async (tx) => {
+      await tx.insert(auditLogs).values({
+        labId: result.context.activeLab.id,
+        actorUserId: result.context.user.id,
+        actorRole: "lab_admin",
+        action: "identity.lab.registered",
+        entityType: "lab",
+        entityId: result.context.activeLab.id,
+        metadata: {
+          name: result.context.activeLab.name,
+          slug: result.context.activeLab.slug,
+        },
+      });
+    });
+  } catch (err) {
+    // Registration already committed; a failed audit write must not block login.
+    console.error("[identity] Failed to write registration audit log:", err);
+  }
+
+  return result;
+}
+
+export async function requestPasswordReset(
+  pool: Pool,
+  rawInput: unknown,
+): Promise<{ rawToken: string | null }> {
+  const parsed = forgotPasswordInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError("Please enter a valid email address");
+  }
+
+  const email = parsed.data.email.toLowerCase();
+
+  return withSystemTransaction(pool, async (tx) => {
+    const found = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    const user = found[0];
+
+    // Never reveal whether an email is registered. Return no token for
+    // unknown addresses so the caller can respond identically either way.
+    if (!user) return { rawToken: null };
+
+    await tx
+      .delete(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, user.id));
+
+    const { rawToken, tokenHash } = generateResetToken();
+    await tx.insert(passwordResetTokens).values({
+      userId: user.id,
+      tokenHash,
+      expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+    });
+
+    return { rawToken };
+  });
+}
+
+export async function resetPassword(
+  pool: Pool,
+  rawInput: unknown,
+): Promise<void> {
+  const parsed = resetPasswordInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(
+      "Please provide a valid reset token and a password of at least 8 characters",
+      { issues: parsed.error.flatten().fieldErrors },
+    );
+  }
+
+  const tokenHash = hashSessionToken(parsed.data.token);
+
+  await withSystemTransaction(pool, async (tx) => {
+    const found = await tx
+      .select({
+        id: passwordResetTokens.id,
+        userId: passwordResetTokens.userId,
+      })
+      .from(passwordResetTokens)
+      .where(
+        and(
+          eq(passwordResetTokens.tokenHash, tokenHash),
+          gt(passwordResetTokens.expiresAt, new Date()),
+          isNull(passwordResetTokens.usedAt),
+        ),
+      )
+      .limit(1);
+    const reset = found[0];
+
+    if (!reset) {
+      throw new ValidationError(
+        "This password reset link is invalid or has expired",
+      );
+    }
+
+    await tx
+      .update(users)
+      .set({ passwordHash: hashPassword(parsed.data.password) })
+      .where(eq(users.id, reset.userId));
+
+    // Invalidate every outstanding reset token and active session for the user.
+    await tx
+      .delete(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, reset.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, reset.userId));
   });
 }
 

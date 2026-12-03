@@ -44,6 +44,11 @@ export function generateSessionToken(): { rawToken: string; tokenHash: string } 
   return { rawToken, tokenHash: hashSessionToken(rawToken) };
 }
 
+export function generateResetToken(): { rawToken: string; tokenHash: string } {
+  const rawToken = crypto.randomBytes(32).toString("base64url");
+  return { rawToken, tokenHash: hashSessionToken(rawToken) };
+}
+
 export function hashSessionToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken).digest("hex");
 }

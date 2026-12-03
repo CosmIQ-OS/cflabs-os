@@ -91,10 +91,11 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
-          Knowledge Base
+          Internal documents
         </h1>
         <p className="text-sm text-slate-600 leading-6 max-w-2xl">
-          Enquiry AI answers strictly from these approved FAQs, uploaded SOP documents (PDF, Markdown, TXT), and your Service Catalog.
+          Approved answers and lab documents that Enquiry AI is allowed to use.
+          Add an FAQ for common questions, or upload a document.
         </p>
       </div>
 
@@ -108,13 +109,13 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-y border-slate-200 py-6">
           <form onSubmit={handleFaqSubmit} className="space-y-3">
             <h2 className="text-base font-semibold text-slate-900">
-              Add Structured FAQ
+              Add an FAQ
             </h2>
             <input
               required
               value={faqTitle}
               onChange={(e) => setFaqTitle(e.target.value)}
-              placeholder="Question or topic title"
+              placeholder="e.g., How long does a spice test take?"
               className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
             <textarea
@@ -122,7 +123,7 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
               rows={3}
               value={faqContent}
               onChange={(e) => setFaqContent(e.target.value)}
-              placeholder="Approved lab answer..."
+              placeholder="The approved answer..."
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
             <button
@@ -136,12 +137,12 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
 
           <form onSubmit={handleDocUpload} className="space-y-3">
             <h2 className="text-base font-semibold text-slate-900">
-              Upload Lab Document (PDF, MD, TXT)
+              Upload a document
             </h2>
             <input
               value={docTitle}
               onChange={(e) => setDocTitle(e.target.value)}
-              placeholder="Optional display title"
+              placeholder="Title (optional)"
               className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
             <input
@@ -157,14 +158,16 @@ export function KbClient({ initialEntries, canWrite }: KbClientProps) {
               className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
             >
               <Upload className="h-4 w-4" />
-              Upload &amp; Index
+              Upload and save
             </button>
           </form>
         </div>
       )}
 
       {entries.length === 0 ? (
-        <p className="text-sm text-slate-600">No Knowledge Base entries for this Lab yet.</p>
+        <p className="text-sm text-slate-600">
+          No answers or documents yet. Add an FAQ or upload a document above.
+        </p>
       ) : (
         <div className="divide-y divide-slate-200">
           {entries.map((entry) => (

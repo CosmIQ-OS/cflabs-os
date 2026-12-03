@@ -12,6 +12,11 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
+import {
+  CONVERSATION_OWNER_LABELS,
+  formatFieldLabel,
+  LEAD_STATUS_LABELS,
+} from "@/shared/ui-copy";
 
 interface ChatMessage {
   id: string;
@@ -38,19 +43,19 @@ interface SimulatorClientProps {
 
 const DEMO_PROMPTS = [
   {
-    label: "1. Grounded FAQ",
+    label: "1. Common question",
     text: "Are you NABL accredited and FSSAI recognized?",
   },
   {
-    label: "2. Pricing Firewall Test",
+    label: "2. Price question",
     text: "What is the price per sample for spice pesticide testing? Any discount?",
   },
   {
-    label: "3. Spice Testing Intake",
+    label: "3. Spice test request",
     text: "I need spice testing for 5 samples of black pepper (250g each) for pesticide residue and aflatoxin to meet EU MRL standards.",
   },
   {
-    label: "4. Unsupported Service",
+    label: "4. Service we do not offer",
     text: "Do you do aerospace titanium alloy metallurgy testing?",
   },
 ] as const;
@@ -139,7 +144,9 @@ export function SimulatorClient({
             Web Chat Simulator
           </h1>
           <p className="text-sm text-slate-600 leading-6 max-w-2xl">
-            Live customer demo for <strong className="text-slate-900">{labName}</strong> running through the exact same Enquiry AI, Pricing Firewall, and Progressive Lead pipeline as WhatsApp &amp; Email.
+            Chat with <strong className="text-slate-900">{labName}</strong> the same
+            way a customer would on WhatsApp or email. Use it to check what
+            Enquiry AI says before going live.
           </p>
         </div>
         <button
@@ -148,7 +155,7 @@ export function SimulatorClient({
           className="min-h-10 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:border-slate-400 cursor-pointer"
         >
           <RotateCcw className="h-4 w-4" />
-          New Demo Session
+          Start over
         </button>
       </div>
 
@@ -173,9 +180,9 @@ export function SimulatorClient({
             <span className="font-semibold text-slate-900">
               Simulated Customer (Kerala Spice Exporters)
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-700">
+            <span className="inline-flex items-center gap-1 text-xs text-slate-700">
               <Sparkles className="h-3.5 w-3.5 text-orange-600" />
-              {provider}
+              {provider === "gemini" ? "Live AI" : "Demo mode"}
             </span>
           </div>
 
@@ -185,8 +192,8 @@ export function SimulatorClient({
                 <p>Click any demo prompt above or type a customer message below.</p>
                 <p className="text-xs text-slate-600">
                   {geminiConfigured
-                    ? "Live Gemini AI connected via GEMINI_API_KEY."
-                    : "Running in deterministic fallback mode (add GEMINI_API_KEY in .env for live Gemini)."}
+                    ? "Live AI is connected."
+                    : "Demo mode: add GEMINI_API_KEY in .env to use live AI."}
                 </p>
               </div>
             ) : (
@@ -234,7 +241,7 @@ export function SimulatorClient({
               placeholder={
                 owner === "ai"
                   ? "Type a customer message..."
-                  : "Conversation escalated — AI paused (start new session to test again)"
+                  : "This chat needs staff. Start over to test the AI again."
               }
               className="flex-1 min-w-0 min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-orange-600"
             />
@@ -253,30 +260,30 @@ export function SimulatorClient({
         <aside className="lg:col-span-5 space-y-6 text-sm">
           <div className="space-y-3">
             <h2 className="text-base font-semibold text-slate-900">
-              Live Guardrails &amp; Ownership
+              Chat status
             </h2>
             <div className="space-y-2.5 border-y border-slate-200 py-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600">Conversation Owner</span>
+                <span className="text-slate-600">Who&apos;s replying</span>
                 <span
-                  className={`font-semibold uppercase text-xs ${
+                  className={`font-semibold text-xs ${
                     owner === "ai" ? "text-emerald-700" : "text-amber-700"
                   }`}
                 >
-                  {owner}
+                  {CONVERSATION_OWNER_LABELS[owner] ?? owner}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600">Pricing Firewall</span>
+                <span className="text-slate-600">Price protection</span>
                 {priceFlagged ? (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700">
                     <ShieldAlert className="h-3.5 w-3.5" />
-                    Triggered &amp; Staff Flagged
+                    Customer asked about price — staff needed
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Protected (Zero Price Access)
+                    Prices are never shown to customers
                   </span>
                 )}
               </div>
@@ -291,10 +298,10 @@ export function SimulatorClient({
 
           <div className="space-y-2">
             <h2 className="text-base font-semibold text-slate-900">
-              Grounding Sources Used
+              Where the answer came from
             </h2>
             {groundingTitles.length === 0 ? (
-              <p className="text-xs text-slate-600">None referenced on last turn.</p>
+              <p className="text-xs text-slate-600">No sources used in the last reply.</p>
             ) : (
               <ul className="space-y-1.5 text-xs text-slate-700">
                 {groundingTitles.map((title) => (
@@ -309,17 +316,18 @@ export function SimulatorClient({
 
           <div className="space-y-2">
             <h2 className="text-base font-semibold text-slate-900">
-              Progressive Lead Capture
+              Enquiry details captured
             </h2>
             {!lead ? (
               <p className="text-xs text-slate-600 leading-5">
-                No Lead created yet — ask about a testing service (like Spice Testing) to watch structured intake populate live.
+                No enquiry yet. Ask about a test (for example spice testing) to
+                see the details fill in here.
               </p>
             ) : (
               <div className="border-t border-slate-200 pt-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">
-                    {lead.serviceName ?? lead.requestedServiceText ?? "Service Request"}
+                    {lead.serviceName ?? lead.requestedServiceText ?? "Test request"}
                   </span>
                   <span
                     className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
@@ -330,7 +338,7 @@ export function SimulatorClient({
                           : "bg-orange-100 text-orange-800"
                     }`}
                   >
-                    {lead.status}
+                    {LEAD_STATUS_LABELS[lead.status] ?? lead.status}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600">
@@ -340,7 +348,7 @@ export function SimulatorClient({
                   <dl className="pt-2 space-y-1.5 text-xs">
                     {Object.entries(lead.intakeAnswers).map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-4 border-b border-slate-100 pb-1">
-                        <dt className="font-mono text-slate-600">{k}</dt>
+                        <dt className="text-slate-600">{formatFieldLabel(k)}</dt>
                         <dd className="text-slate-900 text-right font-medium">{v}</dd>
                       </div>
                     ))}

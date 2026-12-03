@@ -110,10 +110,11 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
-            Service Catalog
+            Services
           </h1>
           <p className="text-sm text-slate-600 leading-6 max-w-2xl">
-            Configure testing services, sample requirements, turnaround times, and Enquiry AI intake questions. Pricing stays isolated outside Base Plan.
+            The tests you offer, what samples you need, how long they take, and
+            the questions Enquiry AI should ask.
           </p>
         </div>
         {canWrite && (
@@ -123,17 +124,17 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
             className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            {showForm ? "Close form" : "Add Service"}
+            {showForm ? "Cancel" : "Add service"}
           </button>
         )}
       </div>
 
       {showForm && canWrite && (
         <form onSubmit={handleCreate} className="border-y border-slate-200 py-6 space-y-5">
-          <h2 className="text-base font-semibold">New Testing Service</h2>
+          <h2 className="text-base font-semibold">New service</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Service Name</span>
+              <span className="font-medium text-slate-700">Service name</span>
               <input
                 required
                 value={name}
@@ -152,7 +153,7 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Accepted Sample Types</span>
+              <span className="font-medium text-slate-700">Sample types</span>
               <input
                 value={acceptedSampleTypes}
                 onChange={(e) => setAcceptedSampleTypes(e.target.value)}
@@ -161,7 +162,7 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Sample Quantity</span>
+              <span className="font-medium text-slate-700">Sample quantity</span>
               <input
                 value={sampleQuantity}
                 onChange={(e) => setSampleQuantity(e.target.value)}
@@ -170,7 +171,7 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Standards / Methods</span>
+              <span className="font-medium text-slate-700">Standards or methods</span>
               <input
                 value={standards}
                 onChange={(e) => setStandards(e.target.value)}
@@ -179,7 +180,7 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
               />
             </label>
             <label className="space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Turnaround Time</span>
+              <span className="font-medium text-slate-700">Turnaround time</span>
               <input
                 value={turnaroundTime}
                 onChange={(e) => setTurnaroundTime(e.target.value)}
@@ -202,14 +203,14 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-700">
-                Configurable Intake Questions (asked by Enquiry AI)
+                Questions Enquiry AI should ask
               </span>
               <button
                 type="button"
                 onClick={addQuestionRow}
                 className="text-xs font-medium text-orange-600 hover:text-orange-700 cursor-pointer"
               >
-                + Add Question
+                + Add question
               </button>
             </div>
             {questions.map((q, idx) => (
@@ -217,13 +218,13 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
                 <input
                   value={q.key}
                   onChange={(e) => updateQuestion(idx, { key: e.target.value })}
-                  placeholder="field_key"
-                  className="md:col-span-3 rounded border border-slate-300 px-2.5 py-1.5 text-xs font-mono"
+                  placeholder="short_name"
+                  className="md:col-span-3 rounded border border-slate-300 px-2.5 py-1.5 text-xs"
                 />
                 <input
                   value={q.label}
                   onChange={(e) => updateQuestion(idx, { label: e.target.value })}
-                  placeholder="Question prompt for customer"
+                  placeholder="Question to ask the customer"
                   className="md:col-span-6 rounded border border-slate-300 px-2.5 py-1.5 text-xs"
                 />
                 <label className="md:col-span-2 inline-flex items-center gap-1.5 text-xs text-slate-700">
@@ -253,14 +254,14 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
             disabled={saving}
             className="rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
           >
-            {saving ? "Saving..." : "Save Service"}
+            {saving ? "Saving..." : "Save service"}
           </button>
         </form>
       )}
 
       {items.length === 0 ? (
         <p className="text-sm text-slate-500 py-8 border-t border-slate-200">
-          No services configured for this Lab yet.
+          No services yet. Add your first test so Enquiry AI can answer questions about it.
         </p>
       ) : (
         <div className="divide-y divide-slate-200 border-t border-slate-200">
@@ -310,14 +311,14 @@ export function CatalogClient({ initialServices, canWrite }: CatalogClientProps)
               {svc.intakeQuestions.length > 0 && (
                 <div className="pt-2">
                   <div className="text-xs font-semibold text-slate-700 mb-1.5">
-                    Intake Questions ({svc.intakeQuestions.length})
+                    Questions the AI asks ({svc.intakeQuestions.length})
                   </div>
                   <ol className="list-decimal list-inside space-y-1 text-xs text-slate-700">
                     {svc.intakeQuestions.map((q) => (
                       <li key={q.key}>
                         <span>{q.label}</span>{" "}
                         <span className="text-slate-600">
-                          ({q.required ? "required" : "optional"})
+                          ({q.required ? "Required" : "Optional"})
                         </span>
                       </li>
                     ))}

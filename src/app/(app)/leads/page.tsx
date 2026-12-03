@@ -11,7 +11,7 @@ export default async function LeadsPage() {
   if (!canRead) {
     return (
       <p className="text-sm text-slate-600">
-        Your role ({context.scope.role}) does not have access to Leads.
+        Your role ({context.scope.role}) does not have access to enquiries.
       </p>
     );
   }
@@ -22,6 +22,10 @@ export default async function LeadsPage() {
     <LeadsClient
       initialLeads={leads.map((l) => ({
         ...l,
+        approvalRequestedAt: l.approvalRequestedAt?.toISOString() ?? null,
+        approvalDecidedAt: l.approvalDecidedAt?.toISOString() ?? null,
+        followUpAt: l.followUpAt?.toISOString() ?? null,
+        lastFollowUpAt: l.lastFollowUpAt?.toISOString() ?? null,
         updatedAt: l.updatedAt.toISOString(),
       }))}
       canWrite={hasPermission(context.scope.role, "leads:write")}

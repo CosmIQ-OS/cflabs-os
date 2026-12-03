@@ -351,7 +351,7 @@
         track: "Non-FSSAI (IS 456)", tier: "Standard", refNo: "FQLAB/5288/26", confidence: 0.96,
         messages: [
           { from: "cust", who: "Sajith K (Email)", time: "09:40", text: "Quote FQLAB/5288/26 total ₹6,490 is slightly high for 3 borewell samples. Can we do ₹5,500?" },
-          { from: "ai", who: "Negotiation AI → H5", time: "09:41", text: "Logged Pricing rejection (Round 1/3). Current: ₹6,490 vs Target: ₹5,500 (-15.2%). Routed to Admin H5 Negotiation Desk." }
+          { from: "ai", who: "Negotiation AI → H5", time: "09:41", text: "Logged Pricing rejection (Round 1/3). Current: ₹6,490 vs Target: ₹5,500 (-15.2%). Sent to the approvals desk." }
         ]
       }
     ],
@@ -454,7 +454,7 @@
     auditLog: [
       { ts: "2026-12-02 10:14:08", actor: "AI-03b (RAG)", gate: "AUTO", entity: "FQLAB/5291/26", diff: "Tier proposed: [Standard / Custom / Basic] (c=0.94)", reason: "Matched historical FQLAB/5108/26", hash: "sha256:9a4f...e12b" },
       { ts: "2026-12-02 09:52:11", actor: "Razorpay Webhook", gate: "SYS", entity: "ORD-2026-089", diff: "status: AWAITING_PAYMENT → PAID → CONFIRMED", reason: "HMAC verified pay_P9xK2mL8qR1 (₹5,192)", hash: "sha256:7c1d...804a" },
-      { ts: "2026-12-02 09:41:02", actor: "AI-04 (Negotiation)", gate: "H5", entity: "FQLAB/5288/26", diff: "rejection_category: PRICING, target: ₹5,500", reason: "Routed to Admin H5 (Round 1/3)", hash: "sha256:3b8e...4f91" },
+      { ts: "2026-12-02 09:41:02", actor: "AI-04 (Negotiation)", gate: "H5", entity: "FQLAB/5288/26", diff: "rejection_category: PRICING, target: ₹5,500", reason: "Sent for negotiation approval (Round 1/3)", hash: "sha256:3b8e...4f91" },
       { ts: "2026-12-01 16:05:44", actor: "Rajitha TR (Admin)", gate: "MDM", entity: "TAX-KFC-1", diff: "is_active: true → false (valid_to: 2021-08-01)", reason: "Retired abolished Kerala Flood Cess 1%", hash: "sha256:1d0c...aa77" }
     ]
   };
@@ -480,7 +480,7 @@
   const NAV_ADMIN = [
     { group: "Operations (Admin)", items: [
       { id: "inbox", label: "Unified Inbox (Chat + DB)", count: () => state.threads.length },
-      { id: "hitl", label: "HITL Approvals (H1–H5)", count: () => state.hitlQueue.filter(h => h.status === "PENDING").length, warn: true },
+      { id: "hitl", label: "Approvals", count: () => state.hitlQueue.filter(h => h.status === "PENDING").length, warn: true },
       { id: "builder", label: "Quotation Builder" },
       { id: "quotes", label: "Quotations & 3-Day Timer", count: () => state.quotations.length },
       { id: "orders", label: "Samples & Razorpay Orders", count: () => state.orders.length }
@@ -498,7 +498,7 @@
       { id: "dir_audit", label: "Immutable Audit Logs", count: () => state.auditLog.length }
     ]},
     { group: "Read-Only Drill-Down", items: [
-      { id: "quotes", label: "All Quotations & H5 Rounds" },
+      { id: "quotes", label: "All Quotations & Negotiations" },
       { id: "orders", label: "Live Razorpay Orders" }
     ]}
   ];
@@ -519,8 +519,8 @@
     `).join("");
     document.getElementById("navContainer").innerHTML = html;
     document.getElementById("roleNote").innerHTML = state.role === "admin"
-      ? `<strong>Role: Admin (Rajitha TR)</strong><br/>Full operational control over Inbox, H1–H5 approvals, Quotations, Samples &amp; Orders. Every action is logged for the Director.`
-      : `<strong>Role: Director (Oversight)</strong><br/>Read-only audit visibility into every Admin action, discount approval, H5 negotiation round, Razorpay settlement &amp; SHA-256 audit chain.`;
+      ? `<strong>Role: Admin (Rajitha TR)</strong><br/>Full operational control over Inbox, approvals, Quotations, Samples &amp; Orders. Every action is logged for the Director.`
+      : `<strong>Role: Director (Oversight)</strong><br/>Read-only audit visibility into every Admin action, discount approval, negotiation round, Razorpay settlement &amp; SHA-256 audit chain.`;
 
     document.querySelectorAll("[data-nav]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -599,20 +599,36 @@
     `;
   }
 
+  // Human-readable names for the approval processes. Internal gate IDs (H1–H5)
+  // are kept for routing and audit data, but are never shown to staff.
+  const GATE_LABELS = {
+    H1: "New customer",
+    H2: "Custom test scope",
+    H3: "Quote sign-off",
+    H5: "Negotiation",
+    H4: "Follow-up",
+    SYS: "System",
+    AUTO: "Automatic",
+    MDM: "Master data",
+  };
+  function gateLabel(g) {
+    return GATE_LABELS[g] || g;
+  }
+
   function renderHitl() {
     const gates = ["ALL", "H1", "H2", "H3", "H5", "H4"];
     const items = state.hitlQueue.filter(h => state.hitlFilter === "ALL" || h.gate === state.hitlFilter);
     return `
       <div class="page-head">
         <div>
-          <h2>HITL Approval Queue (H1–H5)</h2>
-          <p>Mandatory Admin checkpoints for New Customer Onboarding (H1), Unmapped/Custom Scoping (H2), Commercial Sign-Off (H3), Negotiation Counter-Offers (H5), and Day-6 Escalations (H4).</p>
+          <h2>Approvals</h2>
+          <p>Review the jobs that need a person before we reply or send a quote: new customers, custom test scopes, quote sign-off, negotiations, and follow-ups.</p>
         </div>
       </div>
       <div class="tabs">
         ${gates.map(g => {
           const cnt = state.hitlQueue.filter(h => h.status === "PENDING" && (g === "ALL" || h.gate === g)).length;
-          return `<button class="tab ${state.hitlFilter === g ? "active" : ""}" data-hfilter="${g}">${g === "ALL" ? "All Gates" : "Gate " + g} (${cnt})</button>`;
+          return `<button class="tab ${state.hitlFilter === g ? "active" : ""}" data-hfilter="${g}">${g === "ALL" ? "All" : gateLabel(g)} (${cnt})</button>`;
         }).join("")}
       </div>
       <div class="stack">
@@ -620,7 +636,7 @@
           <div class="card">
             <div class="row" style="justify-content:space-between;margin-bottom:6px;">
               <div class="row">
-                <span class="pill hitl">GATE ${h.gate}</span>
+                <span class="pill hitl">${gateLabel(h.gate)}</span>
                 <strong style="font-size:14px;">${h.title}</strong>
                 <span class="pill">${h.ref}</span>
               </div>
@@ -731,7 +747,7 @@
     return `
       <div class="page-head">
         <div>
-          <h2>Quotations, H5 Negotiations &amp; 3-Day Follow-Up Tracker</h2>
+          <h2>Quotations, Negotiations &amp; 3-Day Follow-Up Tracker</h2>
           <p>Immutable versioned quotation records (<code>v1 → v2</code>) with Temporal 72-hour follow-up status.${readOnly ? " (Director Read-Only View)" : ""}</p>
         </div>
       </div>
@@ -862,14 +878,14 @@
       <div class="page-head">
         <div>
           <h2>Director Executive Overview</h2>
-          <p>High-level visibility into Admin operations, SLA adherence, discount governance, H5 negotiations, and Razorpay cash conversion.</p>
+          <p>High-level visibility into Admin operations, SLA adherence, discount governance, negotiations, and Razorpay cash conversion.</p>
         </div>
         <span class="pill ok">Live Oversight Mode</span>
       </div>
       <div class="grid-4" style="margin-bottom:16px;">
         <div class="kpi"><div class="kpi-label">Razorpay Revenue (Today)</div><div class="kpi-val">₹12,862</div><div class="kpi-sub">100% matched to approved quotes</div></div>
         <div class="kpi"><div class="kpi-label">Quote → Order Conversion</div><div class="kpi-val">68%</div><div class="kpi-sub">+19% lift from 3-day auto follow-up</div></div>
-        <div class="kpi"><div class="kpi-label">Open Admin HITL Queue</div><div class="kpi-val">${pendingHitl}</div><div class="kpi-sub">Across H1–H5 gates</div></div>
+        <div class="kpi"><div class="kpi-label">Open approvals</div><div class="kpi-val">${pendingHitl}</div><div class="kpi-sub">Across all approval types</div></div>
         <div class="kpi"><div class="kpi-label">Avg Discount Granted</div><div class="kpi-val">6.2%</div><div class="kpi-sub">Within 10% Director policy cap</div></div>
       </div>
       <div class="grid-2">
@@ -909,17 +925,17 @@
         </div>
       </div>
       <div class="callout info" style="margin-bottom:14px;">
-        <strong>Try it live:</strong> Switch to <strong>Admin (Operations)</strong> in the top bar, approve any H1–H5 task or send a quote, then switch back to <strong>Director</strong> — your action appears immediately at the top of this feed.
+        <strong>Try it live:</strong> Switch to <strong>Admin (Operations)</strong> in the top bar, approve any request or send a quote, then switch back to <strong>Director</strong> — your action appears immediately at the top of this feed.
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Time</th><th>Admin Actor</th><th>Gate / Module</th><th>Reference</th><th>Action Performed</th></tr></thead>
+          <thead><tr><th>Time</th><th>Admin Actor</th><th>Approval / Module</th><th>Reference</th><th>Action Performed</th></tr></thead>
           <tbody>
             ${state.adminActivity.map(a => `
               <tr>
                 <td style="font-family:var(--mono);">${a.time}</td>
                 <td><strong>${a.admin}</strong></td>
-                <td><span class="pill hitl">${a.gate}</span></td>
+                <td><span class="pill hitl">${gateLabel(a.gate)}</span></td>
                 <td style="font-family:var(--mono);">${a.ref}</td>
                 <td>${a.action}</td>
               </tr>
@@ -940,13 +956,13 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Timestamp</th><th>Actor</th><th>Gate</th><th>Entity</th><th>Before → After Diff</th><th>Reason</th><th>Chain Hash</th></tr></thead>
+          <thead><tr><th>Timestamp</th><th>Actor</th><th>Approval</th><th>Entity</th><th>Before → After Diff</th><th>Reason</th><th>Chain Hash</th></tr></thead>
           <tbody>
             ${state.auditLog.map(l => `
               <tr>
                 <td style="font-family:var(--mono);font-size:11.5px;white-space:nowrap;">${l.ts}</td>
                 <td><strong>${l.actor}</strong></td>
-                <td><span class="pill ${l.gate==="AUTO"?"ai":l.gate==="SYS"?"sys":"hitl"}">${l.gate}</span></td>
+                <td><span class="pill ${l.gate==="AUTO"?"ai":l.gate==="SYS"?"sys":"hitl"}">${gateLabel(l.gate)}</span></td>
                 <td style="font-family:var(--mono);">${l.entity}</td>
                 <td>${l.diff}</td>
                 <td>${l.reason}</td>
@@ -986,12 +1002,12 @@
           Min Sample Weight: <strong>350 GM</strong> • Turnaround: <strong>5 Days</strong><br/>
           Grand Total (incl. 18% GST): <strong>₹3,832</strong>
           <button class="wa-opt" id="custAcceptBtn" style="background:var(--green-bg);border-color:#6ee7b7;color:var(--green);">✓ Accept Quote &amp; Confirm Sample Pickup</button>
-          <button class="wa-opt" id="custRejectBtn" style="background:var(--amber-bg);border-color:#fde68a;color:var(--amber);">✕ Reject / Negotiate (Pricing • Services • Other → H5)</button>
+          <button class="wa-opt" id="custRejectBtn" style="background:var(--amber-bg);border-color:#fde68a;color:var(--amber);">✕ Reject / Negotiate (Pricing • Services • Other)</button>
         </div>
       `;
       document.getElementById("custAcceptBtn").addEventListener("click", () => { state.custStep = "pay"; renderCustModal(); });
       document.getElementById("custRejectBtn").addEventListener("click", () => {
-        showToast("Negotiation request routed to Admin Gate H5 (Round 1/3)");
+        showToast("Negotiation request sent for approval (Round 1/3)");
       });
     } else {
       body.innerHTML = `
@@ -1065,8 +1081,8 @@
     document.querySelectorAll("[data-happrove]").forEach(el => el.addEventListener("click", () => {
       const item = state.hitlQueue.find(h => h.id === el.dataset.happrove);
       item.status = "APPROVED";
-      recordAdminAction(item.gate, item.ref, `${item.actionLabel} — ${item.customer}`, `status: PENDING → APPROVED`, `${item.gate} Admin sign-off`);
-      showToast(`${item.gate} approved — logged to Director Audit Trail`);
+      recordAdminAction(item.gate, item.ref, `${item.actionLabel} — ${item.customer}`, `status: PENDING → APPROVED`, `${gateLabel(item.gate)} sign-off`);
+      showToast(`${gateLabel(item.gate)} approved — logged to Director Audit Trail`);
       renderAll();
     }));
     document.querySelectorAll("[data-hask]").forEach(el => el.addEventListener("click", () => {

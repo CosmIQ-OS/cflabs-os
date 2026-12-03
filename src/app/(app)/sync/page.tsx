@@ -11,7 +11,7 @@ export default async function SyncPage() {
   if (!canSync) {
     return (
       <p className="text-sm text-slate-600">
-        Only Lab Admins or CosmIQ Operators can run data imports and syncs.
+        Only lab admins or CosmIQ operators can import data.
       </p>
     );
   }

@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   if (!canManage) {
     return (
       <p className="text-sm text-slate-600">
-        Only Lab Admins or CosmIQ Operators can configure Lab channel credentials.
+        Only lab admins or CosmIQ operators can change connection settings.
       </p>
     );
   }

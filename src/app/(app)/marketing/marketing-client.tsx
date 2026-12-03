@@ -2,6 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Megaphone, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import {
+  CAMPAIGN_STATUS_LABELS,
+  CHANNEL_LABELS,
+  DELIVERY_STATUS_LABELS,
+  TEMPLATE_APPROVAL_LABELS,
+  humanize,
+} from "@/shared/ui-copy";
 
 interface TemplateItem {
   id: string;
@@ -156,10 +163,11 @@ export function MarketingClient({
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
-          Marketing AI
+          Campaigns
         </h1>
         <p className="text-sm text-slate-600 leading-6 max-w-2xl">
-          Broadcast Meta-approved WhatsApp templates and Brevo email campaigns strictly to opted-in Contacts.
+          Send approved WhatsApp and email updates to customers who have agreed
+          to receive them. Anyone who opted out is always excluded.
         </p>
       </div>
 
@@ -179,12 +187,12 @@ export function MarketingClient({
         <section className="border-y border-slate-200 py-6 space-y-5">
           <h2 className="text-base font-semibold flex items-center gap-2">
             <Megaphone className="h-4 w-4 text-orange-600" />
-            Launch Campaign
+            New campaign
           </h2>
 
           <form onSubmit={handlePreview} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="space-y-1.5 text-sm">
-              <span className="font-medium text-slate-700">Campaign Name</span>
+              <span className="font-medium text-slate-700">Campaign name</span>
               <input
                 required
                 value={campaignName}
@@ -206,7 +214,8 @@ export function MarketingClient({
               >
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
-                    [{t.channel.toUpperCase()}] {t.name} ({t.approvalStatus})
+                    {CHANNEL_LABELS[t.channel] ?? t.channel} · {humanize(t.name)} (
+                    {TEMPLATE_APPROVAL_LABELS[t.approvalStatus] ?? t.approvalStatus})
                   </option>
                 ))}
               </select>
@@ -214,7 +223,7 @@ export function MarketingClient({
 
             <label className="space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">
-                Audience Tag Filter (optional)
+                Send to group (optional)
               </span>
               <input
                 value={tagFilter}
@@ -222,14 +231,14 @@ export function MarketingClient({
                   setTagFilter(e.target.value);
                   setPreview(null);
                 }}
-                placeholder="e.g., spice_export (leave blank for all opted-in)"
+                placeholder="e.g., spice export (leave blank to include everyone allowed)"
                 className="w-full min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
 
             <label className="space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">
-                Custom Campaign Note ({"{{custom_note}}"})
+                Your message
               </span>
               <input
                 value={customNote}
@@ -245,7 +254,7 @@ export function MarketingClient({
                 disabled={busy || !selectedTemplate}
                 className="min-h-10 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
               >
-                Preview Opted-In Audience
+                Preview recipients
               </button>
             </div>
           </form>
@@ -254,11 +263,13 @@ export function MarketingClient({
             <div className="border-l-4 border-orange-600 pl-4 py-2 space-y-3 bg-orange-50/40">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <ShieldCheck className="h-4 w-4 text-orange-600" />
-                Pre-Send Consent Confirmation
+                Before you send
               </div>
               <p className="text-sm text-slate-700">
-                Ready to send to <strong>{preview.optedInCount} opted-in Contact(s)</strong>.{" "}
-                <strong>{preview.excludedOptOutCount}</strong> opted-out / unconfirmed Contact(s) automatically excluded.
+                This will go to <strong>{preview.optedInCount} customer(s) who
+                allowed messages</strong>.{" "}
+                <strong>{preview.excludedOptOutCount}</strong> customer(s) who
+                opted out or have not confirmed will be left out.
               </p>
               <div className="flex items-center gap-3">
                 <button
@@ -268,7 +279,7 @@ export function MarketingClient({
                   className="inline-flex items-center gap-1.5 rounded bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  Confirm &amp; Launch Broadcast
+                  Send campaign
                 </button>
                 <button
                   type="button"
@@ -285,10 +296,12 @@ export function MarketingClient({
 
       <section className="space-y-4">
         <h2 className="text-base font-semibold text-slate-900">
-          Campaign History &amp; Delivery Reports
+          Past campaigns &amp; delivery reports
         </h2>
         {campaigns.length === 0 ? (
-          <p className="text-sm text-slate-500">No campaigns launched yet.</p>
+          <p className="text-sm text-slate-500">
+            No campaigns yet. Create one above when you are ready.
+          </p>
         ) : (
           <div className="divide-y divide-slate-200 border-t border-slate-200">
             {campaigns.map((cmp) => (
@@ -299,21 +312,22 @@ export function MarketingClient({
                       {cmp.name}
                     </div>
                     <div className="text-xs text-slate-500">
-                      {cmp.channel.toUpperCase()} · {cmp.templateName} ·{" "}
-                      <strong>{cmp.optedInCount}</strong> targeted ·{" "}
-                      <strong>{cmp.excludedOptOutCount}</strong> excluded
+                      {CHANNEL_LABELS[cmp.channel] ?? cmp.channel} ·{" "}
+                      {humanize(cmp.templateName)} ·{" "}
+                      <strong>{cmp.optedInCount}</strong> recipients ·{" "}
+                      <strong>{cmp.excludedOptOutCount}</strong> left out
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs uppercase font-semibold text-slate-700">
-                      {cmp.status}
+                    <span className="text-xs font-semibold text-slate-700">
+                      {CAMPAIGN_STATUS_LABELS[cmp.status] ?? humanize(cmp.status)}
                     </span>
                     <button
                       type="button"
                       onClick={() => void openDeliveryReport(cmp.id)}
                       className="text-xs font-medium text-orange-600 hover:underline cursor-pointer"
                     >
-                      View Recipients
+                      View recipients
                     </button>
                   </div>
                 </div>
@@ -326,8 +340,9 @@ export function MarketingClient({
                           <strong>{r.contactName}</strong> ({r.companyName}) — {r.address}
                         </span>
                         <span className="flex items-center gap-2">
-                          <span className="uppercase font-medium text-slate-600">
-                            {r.deliveryStatus}
+                          <span className="font-medium text-slate-600">
+                            {DELIVERY_STATUS_LABELS[r.deliveryStatus] ??
+                              humanize(r.deliveryStatus)}
                           </span>
                           {r.deliveryStatus === "failed" && canWrite && (
                             <button

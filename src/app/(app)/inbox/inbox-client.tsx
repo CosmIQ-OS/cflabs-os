@@ -11,6 +11,11 @@ import {
   ShieldAlert,
   User,
 } from "lucide-react";
+import {
+  CHANNEL_LABELS,
+  CONVERSATION_OWNER_LABELS,
+  MESSAGE_AUTHOR_LABELS,
+} from "@/shared/ui-copy";
 
 interface ConversationItem {
   id: string;
@@ -184,23 +189,24 @@ export function InboxClient({
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
-          Inbox
+          Messages
         </h1>
         <p className="text-sm text-slate-600 leading-6 max-w-2xl">
-          Live and past conversations across WhatsApp, Email, and Web Simulator with instant human takeover.
+          Every customer conversation from WhatsApp, email and web chat. You can
+          take over from the AI at any time.
         </p>
       </div>
 
       {conversations.length === 0 ? (
         <div className="border-t border-slate-200 pt-8 space-y-3">
           <p className="text-sm text-slate-600">
-            No conversations yet. Run a live enquiry in the Web Simulator to see threads appear here.
+            No messages yet. Start a demo chat to see conversations appear here.
           </p>
           <Link
             href="/simulator"
-            className="min-h-10 inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="min-h-11 inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
           >
-            Open Web Simulator
+            Open Web Chat Simulator
           </Link>
         </div>
       ) : (
@@ -220,8 +226,8 @@ export function InboxClient({
                   <span className="font-medium text-sm text-slate-900 truncate">
                     {conv.contactName}
                   </span>
-                  <span className="text-xs text-slate-600 capitalize">
-                    {conv.channel.replace("_", " ")}
+                  <span className="text-xs text-slate-600">
+                    {CHANNEL_LABELS[conv.channel] ?? conv.channel}
                   </span>
                 </div>
                 <div className="text-xs text-slate-600 truncate mt-0.5">
@@ -229,7 +235,7 @@ export function InboxClient({
                 </div>
                 <div className="flex items-center gap-2 mt-2 text-xs">
                   <span
-                    className={`font-semibold uppercase ${
+                    className={`font-semibold ${
                       conv.owner === "ai"
                         ? "text-emerald-700"
                         : conv.owner === "escalated"
@@ -237,12 +243,12 @@ export function InboxClient({
                           : "text-blue-700"
                     }`}
                   >
-                    {conv.owner}
+                    {CONVERSATION_OWNER_LABELS[conv.owner] ?? conv.owner}
                   </span>
                   {conv.priceFlagged && (
                     <span className="inline-flex items-center gap-1 text-orange-700 font-medium">
                       <ShieldAlert className="h-3.5 w-3.5" />
-                      Price flagged
+                      Asked about price
                     </span>
                   )}
                 </div>
@@ -280,7 +286,7 @@ export function InboxClient({
                           className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
                         >
                           <Hand className="h-4 w-4" />
-                          Take Over
+                          Take over chat
                         </button>
                       ) : (
                         <button
@@ -290,7 +296,7 @@ export function InboxClient({
                           className="min-h-10 inline-flex items-center gap-1.5 rounded-md border border-emerald-600 bg-white px-3.5 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
                         >
                           <Bot className="h-4 w-4" />
-                          Hand back to AI
+                          Let AI reply again
                         </button>
                       )}
                     </div>
@@ -321,7 +327,9 @@ export function InboxClient({
                           {m.body}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-600">
-                          <span>{m.authorType}</span>
+                          <span>
+                            {MESSAGE_AUTHOR_LABELS[m.authorType] ?? m.authorType}
+                          </span>
                           {m.deliveryStatus === "failed" && canAct && (
                             <button
                               type="button"
@@ -329,7 +337,7 @@ export function InboxClient({
                               className="min-h-10 inline-flex items-center gap-1 text-red-600 font-medium hover:underline cursor-pointer"
                             >
                               <RefreshCw className="h-3.5 w-3.5" />
-                              Failed — Retry
+                              Failed – Retry
                             </button>
                           )}
                         </div>
@@ -352,15 +360,15 @@ export function InboxClient({
                     {whatsappExpired && (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
                         <span>
-                          WhatsApp 24-hour window expired — select an approved template:
+                          The 24-hour WhatsApp reply window has closed. Choose an approved message:
                         </span>
                         <select
                           value={templateName}
                           onChange={(e) => setTemplateName(e.target.value)}
-                          className="min-h-10 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs"
+                          className="min-h-11 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-xs"
                         >
-                          <option value="lab_followup_v1">lab_followup_v1</option>
-                          <option value="quotation_ready_v1">quotation_ready_v1</option>
+                          <option value="lab_followup_v1">Follow-up message</option>
+                          <option value="quotation_ready_v1">Quotation ready</option>
                         </select>
                       </div>
                     )}
@@ -371,10 +379,10 @@ export function InboxClient({
                         disabled={busy}
                         placeholder={
                           whatsappExpired
-                            ? "Template variable text..."
-                            : "Reply as lab staff (pauses AI automatically)..."
+                            ? "Type the message text..."
+                            : "Type your reply. The AI will pause automatically."
                         }
-                        className="flex-1 min-w-0 min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-orange-600"
+                        className="flex-1 min-w-0 min-h-11 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-orange-600"
                       />
                       <button
                         type="submit"

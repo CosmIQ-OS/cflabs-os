@@ -1017,6 +1017,17 @@ async function seed(): Promise<void> {
       assignedUserId: string | null;
       notes: string;
       sourceChannel: schema.ChannelKind;
+      approvalGate?: schema.LeadApprovalGate | null;
+      approvalStatus?: schema.LeadApprovalStatus;
+      approvalRequestedAt?: Date | null;
+      approvalDecidedAt?: Date | null;
+      approvalDecidedBy?: string | null;
+      paymentStatus?: schema.LeadPaymentStatus;
+      paymentAmount?: number | null;
+      paymentReference?: string | null;
+      followUpAt?: Date | null;
+      followUpCount?: number;
+      lastFollowUpAt?: Date | null;
     }> = [
       {
         conversationId: convSpiceIntakeId,
@@ -1036,6 +1047,11 @@ async function seed(): Promise<void> {
         assignedUserId: salesId,
         notes: "Complete AI intake captured over WhatsApp. Ready for formal quotation.",
         sourceChannel: "whatsapp" as const,
+        approvalGate: "H3" as const,
+        approvalStatus: "pending" as const,
+        approvalRequestedAt: hoursAgo(1),
+        paymentStatus: "pending" as const,
+        paymentAmount: 3832,
       },
       {
         conversationId: convPriceFlaggedId,
@@ -1068,6 +1084,15 @@ async function seed(): Promise<void> {
         assignedUserId: salesId,
         notes: "Human takeover active. Awaiting chilled sample courier AWB before 4:00 PM IST.",
         sourceChannel: "whatsapp" as const,
+        approvalGate: "H5" as const,
+        approvalStatus: "pending" as const,
+        approvalRequestedAt: hoursAgo(2),
+        paymentStatus: "pending" as const,
+        paymentAmount: 6490,
+        paymentReference: "plink_demo_dairy_001",
+        followUpAt: new Date(now + 24 * 60 * 60 * 1000),
+        followUpCount: 1,
+        lastFollowUpAt: hoursAgo(24),
       },
       {
         conversationId: convEscalatedId,
@@ -1080,6 +1105,9 @@ async function seed(): Promise<void> {
         assignedUserId: adminId,
         notes: "Requested on-site FSMA audit is outside laboratory testing scope; escalated to Lab Admin.",
         sourceChannel: "email" as const,
+        approvalGate: "H2" as const,
+        approvalStatus: "pending" as const,
+        approvalRequestedAt: hoursAgo(4),
       },
       {
         conversationId: convHoneyWonId,
@@ -1096,12 +1124,34 @@ async function seed(): Promise<void> {
         assignedUserId: salesId,
         notes: "Samples tested and NABL report #MSAL-2026-0842 issued. Repeat export customer.",
         sourceChannel: "email" as const,
+        approvalGate: "H3" as const,
+        approvalStatus: "approved" as const,
+        approvalRequestedAt: hoursAgo(80),
+        approvalDecidedAt: hoursAgo(72),
+        approvalDecidedBy: salesId,
+        paymentStatus: "paid" as const,
+        paymentAmount: 4130,
+        paymentReference: "pay_demo_honey_0842",
       },
     ];
 
     for (const lead of demoLeads) {
       const contactId = contactIdBySource.get(lead.contactSourceId)!;
       const customerId = malabarCustBySource.get(lead.customerSourceId)!;
+      const trackingValues = {
+        approvalGate: lead.approvalGate ?? null,
+        approvalStatus: lead.approvalStatus ?? "none",
+        approvalRequestedAt: lead.approvalRequestedAt ?? null,
+        approvalDecidedAt: lead.approvalDecidedAt ?? null,
+        approvalDecidedBy: lead.approvalDecidedBy ?? null,
+        paymentStatus: lead.paymentStatus ?? "not_requested",
+        paymentAmount: lead.paymentAmount ?? null,
+        paymentReference: lead.paymentReference ?? null,
+        followUpAt: lead.followUpAt ?? null,
+        followUpCount: lead.followUpCount ?? 0,
+        lastFollowUpAt: lead.lastFollowUpAt ?? null,
+      };
+
       if (!existingLeadConvIds.has(lead.conversationId)) {
         await db.insert(schema.leads).values({
           labId: malabarId,
@@ -1117,7 +1167,21 @@ async function seed(): Promise<void> {
           assignedUserId: lead.assignedUserId,
           notes: lead.notes,
           sourceChannel: lead.sourceChannel,
+          ...trackingValues,
         });
+      } else if (lead.approvalStatus || lead.paymentStatus) {
+        // Only backfill demo tracking data when staff have not already used it.
+        await db
+          .update(schema.leads)
+          .set(trackingValues)
+          .where(
+            and(
+              eq(schema.leads.labId, malabarId),
+              eq(schema.leads.conversationId, lead.conversationId),
+              eq(schema.leads.approvalStatus, "none"),
+              eq(schema.leads.paymentStatus, "not_requested"),
+            ),
+          );
       }
     }
 

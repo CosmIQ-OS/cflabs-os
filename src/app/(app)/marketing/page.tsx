@@ -11,7 +11,7 @@ export default async function MarketingPage() {
   if (!canRead) {
     return (
       <p className="text-sm text-slate-600">
-        Your role ({context.scope.role}) does not have access to Marketing AI.
+        Your role ({context.scope.role}) does not have access to campaigns.
       </p>
     );
   }

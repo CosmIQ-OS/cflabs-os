@@ -59,6 +59,17 @@ export const sessions = coreSchema.table("sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const passwordResetTokens = coreSchema.table("password_reset_tokens", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const labCredentials = coreSchema.table("lab_credentials", {
   id: uuid("id").defaultRandom().primaryKey(),
   labId: uuid("lab_id")
@@ -130,6 +141,15 @@ export type LeadStatus =
   | "Won"
   | "Lost"
   | "Unsupported";
+
+export type LeadApprovalGate = "H1" | "H2" | "H3" | "H4" | "H5";
+export type LeadApprovalStatus = "none" | "pending" | "approved" | "rejected";
+export type LeadPaymentStatus =
+  | "not_requested"
+  | "pending"
+  | "paid"
+  | "failed"
+  | "refunded";
 
 export const customers = coreSchema.table("customers", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -255,6 +275,25 @@ export const leads = coreSchema.table("leads", {
   }),
   notes: text("notes").notNull().default(""),
   sourceChannel: text("source_channel").$type<ChannelKind>().notNull(),
+  approvalGate: text("approval_gate").$type<LeadApprovalGate>(),
+  approvalStatus: text("approval_status")
+    .$type<LeadApprovalStatus>()
+    .notNull()
+    .default("none"),
+  approvalRequestedAt: timestamp("approval_requested_at", { withTimezone: true }),
+  approvalDecidedAt: timestamp("approval_decided_at", { withTimezone: true }),
+  approvalDecidedBy: uuid("approval_decided_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  paymentStatus: text("payment_status")
+    .$type<LeadPaymentStatus>()
+    .notNull()
+    .default("not_requested"),
+  paymentAmount: integer("payment_amount"),
+  paymentReference: text("payment_reference"),
+  followUpAt: timestamp("follow_up_at", { withTimezone: true }),
+  followUpCount: integer("follow_up_count").notNull().default(0),
+  lastFollowUpAt: timestamp("last_follow_up_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

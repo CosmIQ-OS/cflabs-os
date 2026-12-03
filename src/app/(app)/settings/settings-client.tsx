@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Lock } from "lucide-react";
 import type { MaskedCredentialStatus } from "@/modules/identity/credentials";
+import { TabNav } from "@/components/tab-nav";
 
 interface SettingsClientProps {
   labSlug: string;
@@ -81,12 +82,21 @@ export function SettingsClient({
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight leading-tight text-slate-900">
-          Channel Settings (BYO Credentials)
+          Settings
         </h1>
         <p className="text-sm text-slate-600 leading-6 max-w-2xl">
-          Connect your Lab&apos;s own Meta WhatsApp Business Account and Brevo account so messaging fees bill directly to your Lab. Secrets are encrypted at rest with AES-256-GCM.
+          Connect your own WhatsApp and email accounts so message costs are billed
+          directly to your lab. Saved details are encrypted.
         </p>
       </div>
+
+      <TabNav
+        activeHref="/settings"
+        items={[
+          { href: "/settings", label: "Connections" },
+          { href: "/sync", label: "Import" },
+        ]}
+      />
 
       {message && (
         <p className="text-sm text-emerald-700 font-medium">{message}</p>
@@ -113,7 +123,7 @@ export function SettingsClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">
-              Meta WhatsApp Cloud API
+              WhatsApp
             </h2>
             {status.metaWhatsapp.configured && (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
@@ -124,14 +134,14 @@ export function SettingsClient({
           </div>
 
           <div className="text-xs text-slate-500">
-            Webhook URL:{" "}
+            Connection address (advanced):{" "}
             <code className="text-slate-800">
               /api/webhooks/whatsapp/{labSlug}
             </code>
           </div>
 
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Phone Number ID</span>
+            <span className="font-medium text-slate-700">Phone number ID</span>
             <input
               required
               value={waPhoneNumberId}
@@ -140,7 +150,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">WABA ID (optional)</span>
+            <span className="font-medium text-slate-700">WhatsApp Business Account ID (optional)</span>
             <input
               value={waWabaId}
               onChange={(e) => setWaWabaId(e.target.value)}
@@ -148,7 +158,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Permanent Access Token</span>
+            <span className="font-medium text-slate-700">Access token</span>
             <input
               required
               type="password"
@@ -159,7 +169,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Meta App Secret (HMAC)</span>
+            <span className="font-medium text-slate-700">App secret (advanced)</span>
             <input
               required
               type="password"
@@ -169,7 +179,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Webhook Verify Token</span>
+            <span className="font-medium text-slate-700">Verify token</span>
             <input
               required
               value={waVerifyToken}
@@ -185,7 +195,7 @@ export function SettingsClient({
             className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />
-            Encrypt &amp; Save WhatsApp
+            Save WhatsApp settings
           </button>
         </form>
 
@@ -203,7 +213,7 @@ export function SettingsClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">
-              Brevo Email (Outbound &amp; Inbound Parse)
+              Email
             </h2>
             {status.brevo.configured && (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
@@ -214,14 +224,14 @@ export function SettingsClient({
           </div>
 
           <div className="text-xs text-slate-500">
-            Inbound Parse Webhook:{" "}
+            Incoming email address (advanced):{" "}
             <code className="text-slate-800">
               /api/webhooks/brevo/inbound/{labSlug}
             </code>
           </div>
 
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Brevo API Key</span>
+            <span className="font-medium text-slate-700">API key</span>
             <input
               required
               type="password"
@@ -232,7 +242,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Verified Sender Email</span>
+            <span className="font-medium text-slate-700">Sender email</span>
             <input
               required
               type="email"
@@ -243,7 +253,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Sender Display Name</span>
+            <span className="font-medium text-slate-700">Sender name</span>
             <input
               required
               value={brevoSenderName}
@@ -253,7 +263,7 @@ export function SettingsClient({
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Inbound Webhook Secret</span>
+            <span className="font-medium text-slate-700">Incoming email secret (advanced)</span>
             <input
               required
               type="password"
@@ -269,7 +279,7 @@ export function SettingsClient({
             className="min-h-10 inline-flex items-center gap-1.5 rounded-md bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50 cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />
-            Encrypt &amp; Save Brevo
+            Save email settings
           </button>
         </form>
       </div>
