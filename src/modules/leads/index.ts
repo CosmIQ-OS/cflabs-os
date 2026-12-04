@@ -21,7 +21,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { withLabTransaction } from "@/db/client";
+import { runInLabTx, withLabTransaction, type AppDb } from "@/db/client";
 import {
   auditLogs,
   contacts,
@@ -162,8 +162,9 @@ export async function getLeadByConversation(
   pool: Pool,
   scope: Pick<LabScope, "labId">,
   conversationId: string,
+  existingTx?: AppDb,
 ): Promise<LeadRecord | null> {
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const rows = await tx
       .select(leadSelection)
       .from(leads)
@@ -179,7 +180,7 @@ export async function getLeadByConversation(
       .limit(1);
 
     return rows[0] ?? null;
-  });
+  }, existingTx);
 }
 
 async function getLeadById(
@@ -214,8 +215,9 @@ export async function upsertProgressiveLead(
     newAnswers: Record<string, string>;
     sourceChannel: ChannelKind;
   },
+  existingTx?: AppDb,
 ): Promise<LeadRecord> {
-  await withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const existing = await tx
       .select()
       .from(leads)
@@ -264,10 +266,10 @@ export async function upsertProgressiveLead(
         })
         .where(and(eq(leads.id, prev.id), eq(leads.labId, scope.labId)));
     }
-  });
 
-  const lead = await getLeadByConversation(pool, scope, input.conversationId);
-  return lead!;
+    const lead = await getLeadByConversation(pool, scope, input.conversationId, tx);
+    return lead!;
+  }, existingTx);
 }
 
 export async function listLeads(
@@ -301,8 +303,7 @@ export async function updateLead(
     });
   }
 
-  let conversationId = "";
-  await withLabTransaction(pool, scope, async (tx) => {
+  return withLabTransaction(pool, scope, async (tx) => {
     const patch: Partial<typeof leads.$inferInsert> = {
       updatedAt: new Date(),
     };
@@ -337,7 +338,6 @@ export async function updateLead(
 
     const row = updated[0];
     if (!row) throw new NotFoundError("Lead", leadId);
-    conversationId = row.conversationId;
 
     await tx.insert(auditLogs).values({
       labId: scope.labId,
@@ -348,10 +348,10 @@ export async function updateLead(
       entityId: leadId,
       metadata: parsed.data,
     });
-  });
 
-  const refreshed = await getLeadByConversation(pool, scope, conversationId);
-  return refreshed!;
+    const refreshed = await getLeadByConversation(pool, scope, row.conversationId, tx);
+    return refreshed!;
+  });
 }
 
 export interface LeadApprovalResult {

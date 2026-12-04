@@ -141,6 +141,20 @@ describe("Task 4: Human Takeover, Auto-Resume, Retry & Leads Integration (Neon P
 
   it("pauses AI on Take Over, delivers staff reply, resumes on Hand Back & idle timeout, retries failed message, and updates Lead", async () => {
     const email = `takeover-test-${Date.now()}@example.com`;
+    const custRes = await migratorPool.query<{ id: string }>(
+      `INSERT INTO core.customers (lab_id, company_name, status)
+       VALUES ($1, $2, 'confirmed')
+       RETURNING id`,
+      [salesScope.labId, "Confirmed Takeover Exports"],
+    );
+    const contactRes = await migratorPool.query<{ id: string }>(
+      `INSERT INTO core.contacts (lab_id, customer_id, name, email)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [salesScope.labId, custRes.rows[0]!.id, "Takeover Contact", email],
+    );
+    createdContactIds.push(contactRes.rows[0]!.id);
+
     const turn1 = await handleInboundEnquiry(
       appPool,
       salesScope,
@@ -154,7 +168,6 @@ describe("Task 4: Human Takeover, Auto-Resume, Retry & Leads Integration (Neon P
     );
     const convId = turn1.conversation.id;
     createdConversationIds.push(convId);
-    createdContactIds.push(turn1.conversation.contactId);
     expect(turn1.lead?.status).toBe("Partial");
 
     // 1. Take Over -> AI must stay silent on next customer message

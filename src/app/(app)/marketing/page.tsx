@@ -1,4 +1,4 @@
-import { listCampaigns, listTemplates } from "@/modules/marketing";
+import { listMarketingOverview } from "@/modules/marketing";
 import { getAppPool } from "@/shared/http";
 import { hasPermission } from "@/shared/scope";
 import { requireSessionContext } from "@/shared/session";
@@ -16,11 +16,10 @@ export default async function MarketingPage() {
     );
   }
 
-  const pool = getAppPool();
-  const [templates, campaigns] = await Promise.all([
-    listTemplates(pool, context.scope),
-    listCampaigns(pool, context.scope),
-  ]);
+  const { templates, campaigns } = await listMarketingOverview(
+    getAppPool(),
+    context.scope,
+  );
 
   return (
     <MarketingClient

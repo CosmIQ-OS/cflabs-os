@@ -1,42 +1,16 @@
+import { Suspense } from "react";
 import { getLabAnalytics } from "@/modules/observability";
 import { getAppPool } from "@/shared/http";
-import { hasPermission } from "@/shared/scope";
+import { hasPermission, type LabScope } from "@/shared/scope";
 import { requireSessionContext } from "@/shared/session";
 import { TabNav } from "@/components/tab-nav";
 import { LEAD_STATUS_LABELS } from "@/shared/ui-copy";
 
-export default async function AnalyticsPage() {
-  const context = await requireSessionContext();
-  const canRead = hasPermission(context.scope.role, "analytics:read");
-
-  if (!canRead) {
-    return (
-      <p className="text-sm text-slate-600">
-        Your role does not have access to reports.
-      </p>
-    );
-  }
-
-  const analytics = await getLabAnalytics(getAppPool(), context.scope);
+async function AnalyticsMetrics({ scope }: { scope: LabScope }) {
+  const analytics = await getLabAnalytics(getAppPool(), scope);
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Conversation, customer stage and campaign totals for{" "}
-          <strong>{context.activeLab.name}</strong>.
-        </p>
-      </div>
-
-      <TabNav
-        activeHref="/analytics"
-        items={[
-          { href: "/analytics", label: "Summary" },
-          { href: "/audit", label: "Activity" },
-        ]}
-      />
-
+    <>
       <section className="grid grid-cols-2 md:grid-cols-4 gap-6 border-y border-slate-200 py-6">
         <div>
           <div className="text-xs font-medium text-slate-500">
@@ -135,6 +109,54 @@ export default async function AnalyticsPage() {
           </dl>
         </div>
       </section>
+    </>
+  );
+}
+
+export default async function AnalyticsPage() {
+  const context = await requireSessionContext();
+  const canRead = hasPermission(context.scope.role, "analytics:read");
+
+  if (!canRead) {
+    return (
+      <p className="text-sm text-slate-600">
+        Your role does not have access to reports.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-10">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Conversation, customer stage and campaign totals for{" "}
+          <strong>{context.activeLab.name}</strong>.
+        </p>
+      </div>
+
+      <TabNav
+        activeHref="/analytics"
+        items={[
+          { href: "/analytics", label: "Summary" },
+          { href: "/audit", label: "Activity" },
+        ]}
+      />
+
+      <Suspense
+        fallback={
+          <div className="space-y-6 animate-pulse">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 border-y border-slate-200 py-6">
+              <div className="h-16 rounded bg-slate-100" />
+              <div className="h-16 rounded bg-slate-100" />
+              <div className="h-16 rounded bg-slate-100" />
+              <div className="h-16 rounded bg-slate-100" />
+            </div>
+          </div>
+        }
+      >
+        <AnalyticsMetrics scope={context.scope} />
+      </Suspense>
     </div>
   );
 }

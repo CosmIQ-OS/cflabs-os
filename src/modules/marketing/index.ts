@@ -516,6 +516,56 @@ export async function listCampaigns(
   });
 }
 
+/**
+ * Fetches both templates and campaigns inside a single Lab RLS transaction
+ * (1 pooled connection instead of 2 parallel cold connections on `/marketing`).
+ */
+export async function listMarketingOverview(
+  pool: Pool,
+  scope: LabScope,
+): Promise<{ templates: TemplateRecord[]; campaigns: CampaignRecord[] }> {
+  assertPermission(scope, "marketing:read");
+  return withLabTransaction(pool, scope, async (tx) => {
+    const templateRows = await tx
+      .select({
+        id: templates.id,
+        labId: templates.labId,
+        channel: templates.channel,
+        externalTemplateId: templates.externalTemplateId,
+        name: templates.name,
+        subject: templates.subject,
+        body: templates.body,
+        variables: templates.variables,
+        approvalStatus: templates.approvalStatus,
+        updatedAt: templates.updatedAt,
+      })
+      .from(templates)
+      .where(eq(templates.labId, scope.labId))
+      .orderBy(desc(templates.updatedAt));
+
+    const campaignRows = await tx
+      .select({
+        id: campaigns.id,
+        labId: campaigns.labId,
+        templateId: campaigns.templateId,
+        templateName: templates.name,
+        name: campaigns.name,
+        channel: campaigns.channel,
+        status: campaigns.status,
+        optedInCount: campaigns.optedInCount,
+        excludedOptOutCount: campaigns.excludedOptOutCount,
+        scheduledAt: campaigns.scheduledAt,
+        createdAt: campaigns.createdAt,
+      })
+      .from(campaigns)
+      .innerJoin(templates, eq(campaigns.templateId, templates.id))
+      .where(eq(campaigns.labId, scope.labId))
+      .orderBy(desc(campaigns.createdAt));
+
+    return { templates: templateRows, campaigns: campaignRows };
+  });
+}
+
 export async function getCampaignRecipients(
   pool: Pool,
   scope: LabScope,

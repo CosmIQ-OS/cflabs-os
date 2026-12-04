@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withLabTransaction } from "@/db/client";
 import { handleInboundEnquiry } from "@/modules/enquiry";
 import { resolveSession } from "@/modules/identity";
-import { getConversationMessages } from "@/modules/inbox";
+import {
+  findOrCreateConversation,
+  getConversationMessages,
+} from "@/modules/inbox";
 import { getLeadByConversation } from "@/modules/leads";
 import { ValidationError } from "@/shared/errors";
 import {
@@ -15,8 +19,11 @@ import { assertPermission } from "@/shared/scope";
 const sendSchema = z.object({
   body: z.string().trim().min(1).max(4000),
   conversationId: z.string().uuid().optional(),
+  contactId: z.string().uuid().optional(),
   contactName: z.string().trim().max(120).optional(),
   companyName: z.string().trim().max(120).optional(),
+  phoneE164: z.string().trim().max(32).optional(),
+  email: z.string().trim().max(160).optional(),
 });
 
 export async function GET(request: Request) {
@@ -28,14 +35,38 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const conversationId = searchParams.get("conversationId");
     if (!conversationId) {
-      return NextResponse.json({ messages: [], lead: null });
+      return NextResponse.json({ messages: [], lead: null, onboarding: null });
     }
 
-    const [messages, lead] = await Promise.all([
-      getConversationMessages(pool, scope, conversationId),
-      getLeadByConversation(pool, scope, conversationId),
-    ]);
-    return NextResponse.json({ messages, lead });
+    const { messages, lead, conversation } = await withLabTransaction(
+      pool,
+      scope,
+      async (tx) => {
+        const msgs = await getConversationMessages(pool, scope, conversationId, tx);
+        const ld = await getLeadByConversation(pool, scope, conversationId, tx);
+        const conv = await findOrCreateConversation(
+          pool,
+          scope,
+          {
+            contactId: "",
+            channel: "web_simulator",
+            conversationId,
+          },
+          tx,
+        );
+        return { messages: msgs, lead: ld, conversation: conv };
+      },
+    );
+    return NextResponse.json({
+      messages,
+      lead,
+      onboarding: {
+        verificationStatus: conversation.customerStatus,
+        awaitingStaffReview: conversation.awaitingStaffReview,
+        state: conversation.onboardingState,
+        captured: conversation.onboardingState?.draft ?? {},
+      },
+    });
   } catch (err) {
     return handleRouteError(err);
   }
@@ -61,8 +92,11 @@ export async function POST(request: Request) {
       channel: "web_simulator",
       body: parsed.data.body,
       conversationId: parsed.data.conversationId,
-      contactName: parsed.data.contactName || "Demo Buyer",
-      companyName: parsed.data.companyName || "Kerala Spice Exporters",
+      contactId: parsed.data.contactId,
+      contactName: parsed.data.contactName || undefined,
+      companyName: parsed.data.companyName || undefined,
+      phoneE164: parsed.data.phoneE164 || undefined,
+      email: parsed.data.email || undefined,
     });
 
     return NextResponse.json(result);

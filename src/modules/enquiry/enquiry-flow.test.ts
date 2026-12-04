@@ -108,9 +108,28 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
     await migratorPool.end();
   });
 
+  async function seedConfirmedContact(email: string): Promise<string> {
+    const custRes = await migratorPool.query<{ id: string }>(
+      `INSERT INTO core.customers (lab_id, company_name, status)
+       VALUES ($1, $2, 'confirmed')
+       RETURNING id`,
+      [malabarLabId, "Confirmed Test Exports Pvt Ltd"],
+    );
+    const contactRes = await migratorPool.query<{ id: string }>(
+      `INSERT INTO core.contacts (lab_id, customer_id, name, email)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [malabarLabId, custRes.rows[0]!.id, "Confirmed Test Buyer", email],
+    );
+    const contactId = contactRes.rows[0]!.id;
+    createdContactIds.push(contactId);
+    return contactId;
+  }
+
   it("answers grounded FAQs from Lab KB and refuses pricing with staff flag", async () => {
     const scope = { labId: malabarLabId };
     const email = `faq-test-${Date.now()}@example.com`;
+    await seedConfirmedContact(email);
 
     const faqTurn = await handleInboundEnquiry(
       appPool,
@@ -124,7 +143,6 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
       llm,
     );
     createdConversationIds.push(faqTurn.conversation.id);
-    createdContactIds.push(faqTurn.conversation.contactId);
 
     expect(faqTurn.action).toBe("faq_answer");
     expect(faqTurn.outboundMessage?.body).toContain("NABL");
@@ -153,6 +171,7 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
   it("auto-escalates ungrounded questions and silences AI on subsequent messages", async () => {
     const scope = { labId: malabarLabId };
     const email = `escalate-test-${Date.now()}@example.com`;
+    await seedConfirmedContact(email);
 
     const turn1 = await handleInboundEnquiry(
       appPool,
@@ -166,7 +185,6 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
       llm,
     );
     createdConversationIds.push(turn1.conversation.id);
-    createdContactIds.push(turn1.conversation.contactId);
 
     expect(turn1.action).toBe("escalate");
     expect(turn1.conversation.owner).toBe("escalated");
@@ -193,6 +211,7 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
   it("progressively captures Spice Testing Lead (Partial -> New) and logs Unsupported services", async () => {
     const scope = { labId: malabarLabId };
     const email = `spice-lead-${Date.now()}@example.com`;
+    await seedConfirmedContact(email);
 
     // Turn 1: Partial details (product + count + tests) -> Partial Lead
     const turn1 = await handleInboundEnquiry(
@@ -207,7 +226,6 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
       llm,
     );
     createdConversationIds.push(turn1.conversation.id);
-    createdContactIds.push(turn1.conversation.contactId);
 
     expect(turn1.action).toBe("intake_progress");
     expect(turn1.lead?.status).toBe("Partial");
@@ -234,6 +252,7 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
 
     // Separate conversation for Unsupported service
     const unsupportedEmail = `unsupported-${Date.now()}@example.com`;
+    await seedConfirmedContact(unsupportedEmail);
     const unsupportedTurn = await handleInboundEnquiry(
       appPool,
       scope,
@@ -246,7 +265,6 @@ describe("Task 3: End-to-End Enquiry AI -> Progressive Lead (Real Neon Postgres)
       llm,
     );
     createdConversationIds.push(unsupportedTurn.conversation.id);
-    createdContactIds.push(unsupportedTurn.conversation.contactId);
 
     expect(unsupportedTurn.action).toBe("unsupported_service");
     expect(unsupportedTurn.lead?.status).toBe("Unsupported");

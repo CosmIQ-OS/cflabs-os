@@ -13,6 +13,7 @@
  *   - Contain business logic or connect with `DATABASE_MIGRATOR_URL`.
  */
 
+import { attachDatabasePool } from "@vercel/functions";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { Pool } from "pg";
@@ -29,7 +30,9 @@ export function getAppPool(): Pool {
     if (!url) {
       throw new Error("DATABASE_URL is not configured");
     }
-    globalForPool.__cflabsPool = createDbPool(url);
+    const pool = createDbPool(url);
+    attachDatabasePool(pool);
+    globalForPool.__cflabsPool = pool;
   }
   return globalForPool.__cflabsPool;
 }

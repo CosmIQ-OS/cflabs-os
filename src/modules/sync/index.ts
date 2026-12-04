@@ -30,6 +30,7 @@ import {
   type SyncSourceKind,
   type SyncTargetEntity,
 } from "@/db/schema";
+import { normalizeGstin } from "@/modules/onboarding/domain";
 import { assertPermission, type LabScope } from "@/shared/scope";
 import {
   reconcileCustomerRows,
@@ -98,6 +99,10 @@ export async function runDataSync(
             let customerId: string;
             let wasUpdate = false;
 
+            const normalizedGstin = row.gstinText?.trim()
+              ? normalizeGstin(row.gstinText)
+              : null;
+
             if (existingCust[0]) {
               customerId = existingCust[0].id;
               wasUpdate = true;
@@ -105,9 +110,10 @@ export async function runDataSync(
                 .update(customers)
                 .set({
                   companyName: row.companyName,
-                  gstinText: row.gstinText ?? existingCust[0].gstinText,
+                  gstinText: normalizedGstin ?? existingCust[0].gstinText,
                   tags: row.tags.length > 0 ? row.tags : existingCust[0].tags,
                   status: "confirmed",
+                  awaitingStaffReview: false,
                   updatedAt: new Date(),
                 })
                 .where(
@@ -123,8 +129,9 @@ export async function runDataSync(
                   labId: scope.labId,
                   sourceId: row.sourceId,
                   companyName: row.companyName,
-                  gstinText: row.gstinText,
+                  gstinText: normalizedGstin,
                   status: "confirmed",
+                  awaitingStaffReview: false,
                   tags: row.tags,
                 })
                 .returning({ id: customers.id });

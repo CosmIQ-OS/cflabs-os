@@ -22,6 +22,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { IntakeQuestion } from "@/modules/catalog/domain";
+import type { OnboardingState } from "@/modules/onboarding/domain";
 import type { UserRole } from "@/shared/scope";
 
 export const coreSchema = pgSchema("core");
@@ -163,6 +164,7 @@ export const customers = coreSchema.table("customers", {
     .$type<"confirmed" | "unconfirmed">()
     .notNull()
     .default("unconfirmed"),
+  awaitingStaffReview: boolean("awaiting_staff_review").notNull().default(false),
   tags: text("tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -206,6 +208,7 @@ export const conversations = coreSchema.table("conversations", {
   owner: text("owner").$type<ConversationOwner>().notNull().default("ai"),
   escalationReason: text("escalation_reason"),
   priceFlagged: boolean("price_flagged").notNull().default(false),
+  onboardingState: jsonb("onboarding_state").$type<OnboardingState | null>(),
   lastCustomerMessageAt: timestamp("last_customer_message_at", {
     withTimezone: true,
   })

@@ -20,7 +20,7 @@
 
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { Pool } from "pg";
-import { withLabTransaction } from "@/db/client";
+import { runInLabTx, withLabTransaction, type AppDb } from "@/db/client";
 import {
   auditLogs,
   contacts,
@@ -38,6 +38,7 @@ import {
 } from "@/shared/errors";
 import { assertPermission, type LabScope } from "@/shared/scope";
 import { getDecryptedLabCredentials } from "@/modules/identity/credentials";
+import type { OnboardingState } from "@/modules/onboarding/domain";
 import { sendBrevoEmail } from "./adapters/brevo-email";
 import { sendMetaWhatsAppMessage } from "./adapters/whatsapp-meta";
 import { assertCanSendFreeformReply, isIdleHandbackDue } from "./domain";
@@ -49,6 +50,9 @@ export interface ConversationRecord {
   customerId: string;
   contactName: string;
   companyName: string;
+  customerStatus: "confirmed" | "unconfirmed";
+  awaitingStaffReview: boolean;
+  onboardingState: OnboardingState | null;
   channel: ChannelKind;
   owner: ConversationOwner;
   escalationReason: string | null;
@@ -76,8 +80,9 @@ export async function findOrCreateConversation(
     channel: ChannelKind;
     conversationId?: string;
   },
+  existingTx?: AppDb,
 ): Promise<ConversationRecord> {
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     let convId = input.conversationId;
 
     if (!convId) {
@@ -118,6 +123,9 @@ export async function findOrCreateConversation(
         customerId: contacts.customerId,
         contactName: contacts.name,
         companyName: customers.companyName,
+        customerStatus: customers.status,
+        awaitingStaffReview: customers.awaitingStaffReview,
+        onboardingState: conversations.onboardingState,
         channel: conversations.channel,
         owner: conversations.owner,
         escalationReason: conversations.escalationReason,
@@ -136,7 +144,7 @@ export async function findOrCreateConversation(
     const record = rows[0];
     if (!record) throw new NotFoundError("Conversation", convId);
     return record;
-  });
+  }, existingTx);
 }
 
 export async function appendInboundMessage(
@@ -148,8 +156,9 @@ export async function appendInboundMessage(
     externalMessageId?: string | null;
     metadata?: Record<string, unknown>;
   },
+  existingTx?: AppDb,
 ): Promise<MessageRecord> {
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     if (input.externalMessageId) {
       const dup = await tx
         .select({ id: messages.id })
@@ -204,7 +213,7 @@ export async function appendInboundMessage(
       );
 
     return inserted[0]!;
-  });
+  }, existingTx);
 }
 
 export async function appendOutboundMessage(
@@ -218,8 +227,9 @@ export async function appendOutboundMessage(
     deliveryStatus?: "queued" | "sent" | "delivered" | "read" | "failed";
     metadata?: Record<string, unknown>;
   },
+  existingTx?: AppDb,
 ): Promise<MessageRecord> {
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const inserted = await tx
       .insert(messages)
       .values({
@@ -254,15 +264,16 @@ export async function appendOutboundMessage(
       );
 
     return inserted[0]!;
-  });
+  }, existingTx);
 }
 
 export async function flagConversationPrice(
   pool: Pool,
   scope: Pick<LabScope, "labId">,
   conversationId: string,
+  existingTx?: AppDb,
 ): Promise<void> {
-  await withLabTransaction(pool, scope, async (tx) => {
+  await runInLabTx(pool, scope, async (tx) => {
     await tx
       .update(conversations)
       .set({ priceFlagged: true, updatedAt: new Date() })
@@ -272,7 +283,7 @@ export async function flagConversationPrice(
           eq(conversations.labId, scope.labId),
         ),
       );
-  });
+  }, existingTx);
 }
 
 export async function escalateConversation(
@@ -280,8 +291,9 @@ export async function escalateConversation(
   scope: Pick<LabScope, "labId">,
   conversationId: string,
   reason: string,
+  existingTx?: AppDb,
 ): Promise<void> {
-  await withLabTransaction(pool, scope, async (tx) => {
+  await runInLabTx(pool, scope, async (tx) => {
     await tx
       .update(conversations)
       .set({
@@ -295,15 +307,39 @@ export async function escalateConversation(
           eq(conversations.labId, scope.labId),
         ),
       );
-  });
+  }, existingTx);
+}
+
+export async function updateConversationOnboardingState(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  conversationId: string,
+  state: OnboardingState | null,
+  existingTx?: AppDb,
+): Promise<void> {
+  await runInLabTx(pool, scope, async (tx) => {
+    await tx
+      .update(conversations)
+      .set({
+        onboardingState: state,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.labId, scope.labId),
+        ),
+      );
+  }, existingTx);
 }
 
 export async function getConversationMessages(
   pool: Pool,
   scope: Pick<LabScope, "labId">,
   conversationId: string,
+  existingTx?: AppDb,
 ): Promise<MessageRecord[]> {
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     return tx
       .select({
         id: messages.id,
@@ -323,7 +359,7 @@ export async function getConversationMessages(
         ),
       )
       .orderBy(asc(messages.createdAt));
-  });
+  }, existingTx);
 }
 
 export async function listConversationsWithInitialMessages(
@@ -350,6 +386,9 @@ export async function listConversationsWithInitialMessages(
         customerId: contacts.customerId,
         contactName: contacts.name,
         companyName: customers.companyName,
+        customerStatus: customers.status,
+        awaitingStaffReview: customers.awaitingStaffReview,
+        onboardingState: conversations.onboardingState,
         channel: conversations.channel,
         owner: conversations.owner,
         escalationReason: conversations.escalationReason,
@@ -411,6 +450,9 @@ export async function listConversations(
         customerId: contacts.customerId,
         contactName: contacts.name,
         companyName: customers.companyName,
+        customerStatus: customers.status,
+        awaitingStaffReview: customers.awaitingStaffReview,
+        onboardingState: conversations.onboardingState,
         channel: conversations.channel,
         owner: conversations.owner,
         escalationReason: conversations.escalationReason,
@@ -430,11 +472,12 @@ export async function takeOverConversation(
   pool: Pool,
   scope: LabScope,
   conversationId: string,
+  existingTx?: AppDb,
 ): Promise<ConversationRecord> {
   assertPermission(scope, "inbox:act");
   const now = new Date();
 
-  await withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const updated = await tx
       .update(conversations)
       .set({
@@ -462,25 +505,26 @@ export async function takeOverConversation(
       entityId: conversationId,
       metadata: {},
     });
-  });
 
-  const conv = await findOrCreateConversation(pool, scope, {
-    contactId: "",
-    channel: "web_simulator",
-    conversationId,
-  });
-  return conv;
+    return findOrCreateConversation(
+      pool,
+      scope,
+      { contactId: "", channel: "web_simulator", conversationId },
+      tx,
+    );
+  }, existingTx);
 }
 
 export async function handBackToAi(
   pool: Pool,
   scope: LabScope,
   conversationId: string,
+  existingTx?: AppDb,
 ): Promise<ConversationRecord> {
   assertPermission(scope, "inbox:act");
   const now = new Date();
 
-  await withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const updated = await tx
       .update(conversations)
       .set({
@@ -509,13 +553,14 @@ export async function handBackToAi(
       entityId: conversationId,
       metadata: {},
     });
-  });
 
-  return findOrCreateConversation(pool, scope, {
-    contactId: "",
-    channel: "web_simulator",
-    conversationId,
-  });
+    return findOrCreateConversation(
+      pool,
+      scope,
+      { contactId: "", channel: "web_simulator", conversationId },
+      tx,
+    );
+  }, existingTx);
 }
 
 export async function updateMessageDelivery(
@@ -561,31 +606,30 @@ export async function sendStaffReply(
     throw new ValidationError("Reply message cannot be empty");
   }
 
-  const existing = await findOrCreateConversation(pool, scope, {
-    contactId: "",
-    channel: "web_simulator",
-    conversationId,
-  });
+  // Combine conversation lookup + 24h guard + auto-takeover + contact lookup into 1 transaction
+  const { conv, contact } = await withLabTransaction(pool, scope, async (tx) => {
+    const existing = await findOrCreateConversation(
+      pool,
+      scope,
+      { contactId: "", channel: "web_simulator", conversationId },
+      tx,
+    );
 
-  // Enforce WhatsApp 24-hour session window guard (R10)
-  assertCanSendFreeformReply({
-    channel: existing.channel,
-    lastCustomerMessageAt: existing.lastCustomerMessageAt,
-    templateName: input.templateName,
-  });
+    // Enforce WhatsApp 24-hour session window guard (R10)
+    assertCanSendFreeformReply({
+      channel: existing.channel,
+      lastCustomerMessageAt: existing.lastCustomerMessageAt,
+      templateName: input.templateName,
+    });
 
-  // Replying as staff automatically ensures human ownership
-  const conv =
-    existing.owner !== "human"
-      ? await takeOverConversation(pool, scope, conversationId)
-      : existing;
+    // Replying as staff automatically ensures human ownership
+    const activeConv =
+      existing.owner !== "human"
+        ? await takeOverConversation(pool, scope, conversationId, tx)
+        : existing;
 
-  let deliveryStatus: "sent" | "delivered" | "failed" = "delivered";
-  let externalMessageId: string | null = null;
-  let deliveryError: string | null = null;
-
-  if (conv.channel === "whatsapp" || conv.channel === "email") {
-    const contact = await withLabTransaction(pool, scope, async (tx) => {
+    let contactRow: { name: string; phoneE164: string | null; email: string | null } | null = null;
+    if (activeConv.channel === "whatsapp" || activeConv.channel === "email") {
       const rows = await tx
         .select({
           name: contacts.name,
@@ -595,14 +639,22 @@ export async function sendStaffReply(
         .from(contacts)
         .where(
           and(
-            eq(contacts.id, conv.contactId),
+            eq(contacts.id, activeConv.contactId),
             eq(contacts.labId, scope.labId),
           ),
         )
         .limit(1);
-      return rows[0] ?? null;
-    });
+      contactRow = rows[0] ?? null;
+    }
 
+    return { conv: activeConv, contact: contactRow };
+  });
+
+  let deliveryStatus: "sent" | "delivered" | "failed" = "delivered";
+  let externalMessageId: string | null = null;
+  let deliveryError: string | null = null;
+
+  if (conv.channel === "whatsapp" || conv.channel === "email") {
     if (conv.channel === "whatsapp") {
       const creds = await getDecryptedLabCredentials(
         pool,

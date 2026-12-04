@@ -46,7 +46,6 @@ export default function LoginPage() {
         return;
       }
       router.push("/dashboard");
-      router.refresh();
     } catch {
       setError("Network error while signing in");
     } finally {

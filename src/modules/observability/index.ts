@@ -219,6 +219,7 @@ export async function listAuditLogs(
   pool: Pool,
   scope: LabScope,
   limit = 100,
+  offset = 0,
 ): Promise<AuditLogEntry[]> {
   assertPermission(scope, "audit:read");
   return withLabTransaction(pool, scope, async (tx) => {
@@ -236,6 +237,7 @@ export async function listAuditLogs(
       .from(auditLogs)
       .where(eq(auditLogs.labId, scope.labId))
       .orderBy(desc(auditLogs.createdAt))
-      .limit(limit);
+      .limit(limit)
+      .offset(offset);
   });
 }

@@ -31,10 +31,26 @@ export type AppDb = NodePgDatabase<typeof schema>;
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function normalizeConnectionString(connectionString: string): string {
+  try {
+    const parsed = new URL(connectionString);
+    if (
+      parsed.searchParams.get("sslmode") === "require" &&
+      !parsed.searchParams.has("uselibpqcompat")
+    ) {
+      parsed.searchParams.set("sslmode", "verify-full");
+      return parsed.toString();
+    }
+  } catch {
+    // Non-URL connection strings are passed through as-is.
+  }
+  return connectionString;
+}
+
 export function createDbPool(connectionString: string): Pool {
   return new Pool({
-    connectionString,
-    max: 10,
+    connectionString: normalizeConnectionString(connectionString),
+    max: process.env.VERCEL ? 5 : 10,
     idleTimeoutMillis: 300_000,
     connectionTimeoutMillis: 15_000,
     keepAlive: true,
@@ -61,10 +77,12 @@ export async function withLabTransaction<T>(
   }
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
-    await client.query("SELECT set_config('app.current_lab_id', $1, true)", [
-      scope.labId,
-    ]);
+    // Combined simple-protocol statement cuts 1 full DB RTT per transaction
+    // while preserving transaction-local RLS (`is_local = true`).
+    // `scope.labId` is strictly validated against UUID_REGEX above.
+    await client.query(
+      `BEGIN; SELECT set_config('app.current_lab_id', '${scope.labId}', true);`,
+    );
     const tx = drizzle(client, { schema });
     const result = await fn(tx);
     await client.query("COMMIT");
@@ -75,6 +93,23 @@ export async function withLabTransaction<T>(
   } finally {
     client.release();
   }
+}
+
+/**
+ * Runs `fn` inside an existing Lab RLS transaction if provided, otherwise opens
+ * a new `withLabTransaction`. Lets orchestrators share a single transaction
+ * across modular-monolith calls without changing standalone call sites.
+ */
+export function runInLabTx<T>(
+  pool: Pool,
+  scope: Pick<LabScope, "labId">,
+  fn: (tx: AppDb) => Promise<T>,
+  existingTx?: AppDb,
+): Promise<T> {
+  if (existingTx) {
+    return fn(existingTx);
+  }
+  return withLabTransaction(pool, scope, fn);
 }
 
 export async function withSystemTransaction<T>(

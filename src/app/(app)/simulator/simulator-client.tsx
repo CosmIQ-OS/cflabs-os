@@ -3,20 +3,32 @@
 import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  BadgeCheck,
   Bot,
   CheckCircle2,
+  Clock,
   RotateCcw,
   Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   User,
+  UserPlus,
 } from "lucide-react";
 import {
   CONVERSATION_OWNER_LABELS,
   formatFieldLabel,
   LEAD_STATUS_LABELS,
 } from "@/shared/ui-copy";
+
+export interface ConfirmedPersonaOption {
+  contactId: string;
+  contactName: string;
+  companyName: string;
+  gstinText: string | null;
+  email: string | null;
+  phoneE164: string | null;
+}
 
 interface ChatMessage {
   id: string;
@@ -36,9 +48,34 @@ interface LeadSnapshot {
   companyName: string;
 }
 
+interface OnboardingSnapshot {
+  verificationStatus: "confirmed" | "unconfirmed";
+  awaitingStaffReview: boolean;
+  state: {
+    pendingOpeningEnquiry: string | null;
+    attempts: number;
+    unregisteredFlow: boolean;
+    draft: {
+      gstinText?: string;
+      companyName?: string;
+      contactName?: string;
+      phoneE164?: string;
+      email?: string;
+    };
+  } | null;
+  captured: {
+    gstinText?: string;
+    companyName?: string;
+    contactName?: string;
+    phoneE164?: string;
+    email?: string;
+  };
+}
+
 interface SimulatorClientProps {
   labName: string;
   geminiConfigured: boolean;
+  confirmedContacts: ConfirmedPersonaOption[];
 }
 
 const DEMO_PROMPTS = [
@@ -58,15 +95,30 @@ const DEMO_PROMPTS = [
     label: "4. Service we do not offer",
     text: "Do you do aerospace titanium alloy metallurgy testing?",
   },
+  {
+    label: "5. Share Onboarding Details",
+    text: "Company: Wayanad Spice Exports, Contact: Priya Menon, Phone: 9876543210, Email: priya@wayanadspice.in, GSTIN: 32AAACF1234A1ZO",
+  },
 ] as const;
 
 export function SimulatorClient({
   labName,
   geminiConfigured,
+  confirmedContacts,
 }: SimulatorClientProps) {
+  const [personaMode, setPersonaMode] = useState<"confirmed" | "new_prospect">(
+    confirmedContacts.length > 0 ? "confirmed" : "new_prospect",
+  );
+  const [selectedContactId, setSelectedContactId] = useState<string>(
+    confirmedContacts[0]?.contactId ?? "",
+  );
+  const [prospectPhone, setProspectPhone] = useState("");
+  const [prospectEmail, setProspectEmail] = useState("");
+
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [lead, setLead] = useState<LeadSnapshot | null>(null);
+  const [onboarding, setOnboarding] = useState<OnboardingSnapshot | null>(null);
   const [owner, setOwner] = useState<string>("ai");
   const [priceFlagged, setPriceFlagged] = useState(false);
   const [escalationReason, setEscalationReason] = useState<string | null>(null);
@@ -78,15 +130,25 @@ export function SimulatorClient({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedPersona = confirmedContacts.find(
+    (c) => c.contactId === selectedContactId,
+  );
+
   function resetSession() {
     setConversationId(undefined);
     setMessages([]);
     setLead(null);
+    setOnboarding(null);
     setOwner("ai");
     setPriceFlagged(false);
     setEscalationReason(null);
     setGroundingTitles([]);
     setError(null);
+  }
+
+  function switchPersonaMode(mode: "confirmed" | "new_prospect") {
+    setPersonaMode(mode);
+    resetSession();
   }
 
   async function sendMessage(text: string) {
@@ -97,13 +159,22 @@ export function SimulatorClient({
     setInput("");
 
     try {
+      const payload: Record<string, string | undefined> = {
+        body: trimmed,
+        conversationId,
+      };
+
+      if (personaMode === "confirmed" && selectedContactId) {
+        payload.contactId = selectedContactId;
+      } else {
+        if (prospectPhone.trim()) payload.phoneE164 = prospectPhone.trim();
+        if (prospectEmail.trim()) payload.email = prospectEmail.trim();
+      }
+
       const res = await fetch("/api/simulator/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          body: trimmed,
-          conversationId,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -116,6 +187,7 @@ export function SimulatorClient({
       setPriceFlagged(Boolean(data.conversation.priceFlagged));
       setEscalationReason(data.conversation.escalationReason ?? null);
       setLead(data.lead ?? null);
+      setOnboarding(data.onboarding ?? null);
       setGroundingTitles(data.groundingTitles ?? []);
       setProvider(data.provider ?? provider);
 
@@ -136,6 +208,31 @@ export function SimulatorClient({
     void sendMessage(input);
   }
 
+  const gateStatusLabel = (() => {
+    if (!onboarding) {
+      return personaMode === "confirmed" ? "Confirmed" : "Onboarding";
+    }
+    if (onboarding.verificationStatus === "confirmed") {
+      return "Confirmed";
+    }
+    if (onboarding.awaitingStaffReview || owner === "escalated") {
+      return "Unregistered — Escalated";
+    }
+    return "Onboarding";
+  })();
+
+  const gateStatusClasses =
+    gateStatusLabel === "Confirmed"
+      ? "bg-emerald-100 text-emerald-800"
+      : gateStatusLabel === "Unregistered — Escalated"
+        ? "bg-amber-100 text-amber-800"
+        : "bg-orange-100 text-orange-800";
+
+  const activePersonaHeader =
+    personaMode === "confirmed" && selectedPersona
+      ? `${selectedPersona.contactName} (${selectedPersona.companyName})`
+      : `New Unregistered Prospect${prospectEmail ? ` · ${prospectEmail}` : prospectPhone ? ` · ${prospectPhone}` : ""}`;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -145,8 +242,8 @@ export function SimulatorClient({
           </h1>
           <p className="text-sm text-slate-600 leading-6 max-w-2xl">
             Chat with <strong className="text-slate-900">{labName}</strong> the same
-            way a customer would on WhatsApp or email. Use it to check what
-            Enquiry AI says before going live.
+            way a customer would on WhatsApp or email — running through the
+            Legal AI Onboarding Gate, Enquiry AI, and price protection.
           </p>
         </div>
         <button
@@ -157,6 +254,79 @@ export function SimulatorClient({
           <RotateCcw className="h-4 w-4" />
           Start over
         </button>
+      </div>
+
+      {/* Persona Switcher (R10) */}
+      <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Persona Switcher
+            </span>
+            <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => switchPersonaMode("confirmed")}
+                disabled={confirmedContacts.length === 0}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-40 ${
+                  personaMode === "confirmed"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <BadgeCheck className="h-3.5 w-3.5" />
+                Existing Confirmed Customer
+              </button>
+              <button
+                type="button"
+                onClick={() => switchPersonaMode("new_prospect")}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                  personaMode === "new_prospect"
+                    ? "bg-orange-600 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                New Unregistered Prospect
+              </button>
+            </div>
+          </div>
+
+          {personaMode === "confirmed" && confirmedContacts.length > 0 ? (
+            <select
+              value={selectedContactId}
+              onChange={(e) => {
+                setSelectedContactId(e.target.value);
+                resetSession();
+              }}
+              className="min-h-9 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800"
+            >
+              {confirmedContacts.map((c) => (
+                <option key={c.contactId} value={c.contactId}>
+                  {c.contactName} — {c.companyName}
+                  {c.gstinText ? ` (${c.gstinText})` : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={prospectPhone}
+                onChange={(e) => setProspectPhone(e.target.value)}
+                disabled={Boolean(conversationId)}
+                placeholder="Optional Phone (e.g. +919876543210)"
+                className="min-h-9 w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 disabled:bg-slate-100"
+              />
+              <input
+                value={prospectEmail}
+                onChange={(e) => setProspectEmail(e.target.value)}
+                disabled={Boolean(conversationId)}
+                placeholder="Optional Email (e.g. buyer@firm.in)"
+                className="min-h-9 w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 disabled:bg-slate-100"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -177,10 +347,10 @@ export function SimulatorClient({
         {/* Left: Chat Thread */}
         <section className="lg:col-span-7 flex flex-col min-h-[460px] border border-slate-200 rounded-lg overflow-hidden bg-white">
           <div className="border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50/60">
-            <span className="font-semibold text-slate-900">
-              Simulated Customer (Kerala Spice Exporters)
+            <span className="font-semibold text-slate-900 truncate">
+              {activePersonaHeader}
             </span>
-            <span className="inline-flex items-center gap-1 text-xs text-slate-700">
+            <span className="inline-flex items-center gap-1 text-xs text-slate-700 shrink-0">
               <Sparkles className="h-3.5 w-3.5 text-orange-600" />
               {provider === "gemini" ? "Live AI" : "Demo mode"}
             </span>
@@ -256,8 +426,64 @@ export function SimulatorClient({
           </form>
         </section>
 
-        {/* Right: Live AI, Firewall & Progressive Lead Inspector */}
+        {/* Right: Onboarding Gate, Guardrails & Progressive Lead Inspector */}
         <aside className="lg:col-span-5 space-y-6 text-sm">
+          {/* Onboarding Gate Inspector (R10.1) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Onboarding Gate
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${gateStatusClasses}`}
+              >
+                {gateStatusLabel === "Confirmed" ? (
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                ) : (
+                  <Clock className="h-3.5 w-3.5" />
+                )}
+                {gateStatusLabel}
+              </span>
+            </div>
+
+            <div className="border-y border-slate-200 py-3 space-y-1.5 text-xs">
+              {onboarding?.state && (
+                <div className="flex justify-between text-slate-600 pb-1">
+                  <span>Onboarding Attempts</span>
+                  <span className="font-mono font-medium text-slate-900">
+                    {onboarding.state.attempts} / 3
+                  </span>
+                </div>
+              )}
+              {(
+                [
+                  ["GSTIN", onboarding?.captured.gstinText],
+                  ["Company Name", onboarding?.captured.companyName],
+                  ["Contact Person", onboarding?.captured.contactName],
+                  ["Phone Number", onboarding?.captured.phoneE164],
+                  ["Email Address", onboarding?.captured.email],
+                ] as const
+              ).map(([label, val]) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <span className="text-slate-600">{label}</span>
+                  <span className="font-medium text-slate-900 text-right truncate">
+                    {val &&
+                    val !== "Unconfirmed Prospect" &&
+                    val !== "Website Visitor"
+                      ? val
+                      : "—"}
+                  </span>
+                </div>
+              ))}
+              {onboarding?.state?.pendingOpeningEnquiry && (
+                <div className="pt-1.5 border-t border-slate-100 text-slate-600">
+                  <span className="font-medium text-slate-800">Preserved Enquiry: </span>
+                  {onboarding.state.pendingOpeningEnquiry}
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="space-y-3">
             <h2 className="text-base font-semibold text-slate-900">
               Chat status

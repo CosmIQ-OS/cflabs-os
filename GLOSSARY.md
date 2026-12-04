@@ -35,3 +35,15 @@ _Avoid_: blast, broadcast, newsletter
 **Pricing Firewall**:
 The hard architectural isolation ensuring customer-facing agents and channels have zero access to pricing, discount, margin, or draft quotation data, and that the future Quotation Agent has zero outbound customer channels.
 _Avoid_: price_guard, prompt_filter
+
+**Legal AI**:
+The customer-facing verification and onboarding capability that confirms a Customer's business identity (starting with GSTIN lookup and validation) before Enquiry AI handles their Conversation.
+_Avoid_: compliance_bot, kyc_agent
+
+**Onboarding Gate**:
+The pre-enquiry check on every AI-handled Conversation that verifies whether an inbound Contact belongs to a confirmed Customer, collecting and validating Customer and Contact details before permitting Enquiry AI replies.
+_Avoid_: signup_wall, auth_gate, kyc_form
+
+**Verification Status**:
+Whether a Customer is confirmed for autonomous AI enquiry and intake (`confirmed`) or awaiting onboarding completion or Lab staff review (`unconfirmed`).
+_Avoid_: kyc_status, approved_flag, active_state

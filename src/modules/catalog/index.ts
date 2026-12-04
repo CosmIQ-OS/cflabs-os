@@ -24,7 +24,7 @@
 
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { Pool } from "pg";
-import { withLabTransaction } from "@/db/client";
+import { runInLabTx, withLabTransaction, type AppDb } from "@/db/client";
 import { auditLogs, knowledgeEntries, services } from "@/db/schema";
 import { NotFoundError, ValidationError } from "@/shared/errors";
 import { assertPermission, type LabScope } from "@/shared/scope";
@@ -72,9 +72,10 @@ export async function listServices(
   pool: Pool,
   scope: LabScope,
   opts?: { activeOnly?: boolean },
+  existingTx?: AppDb,
 ): Promise<ServiceRecord[]> {
   assertPermission(scope, "catalog:read");
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const condition = opts?.activeOnly
       ? and(eq(services.labId, scope.labId), eq(services.active, true))
       : eq(services.labId, scope.labId);
@@ -97,7 +98,7 @@ export async function listServices(
       .from(services)
       .where(condition)
       .orderBy(asc(services.name));
-  });
+  }, existingTx);
 }
 
 export async function createService(
@@ -406,6 +407,7 @@ export async function searchLabGrounding(
   scope: Pick<LabScope, "labId">,
   query: string,
   limit = 6,
+  existingTx?: AppDb,
 ): Promise<GroundingSearchResult> {
   const cleaned = query.trim();
   if (!cleaned) {
@@ -422,7 +424,7 @@ export async function searchLabGrounding(
     )
     .slice(0, 6);
 
-  return withLabTransaction(pool, scope, async (tx) => {
+  return runInLabTx(pool, scope, async (tx) => {
     const pattern = `%${cleaned}%`;
     const tokenServiceMatches = tokens.map((t) =>
       or(
@@ -501,5 +503,5 @@ export async function searchLabGrounding(
       services: matchedServices,
       knowledge: matchedKnowledge,
     };
-  });
+  }, existingTx);
 }

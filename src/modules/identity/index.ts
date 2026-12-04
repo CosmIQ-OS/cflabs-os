@@ -51,6 +51,20 @@ import {
 import { assertPermission, type LabScope, type UserRole } from "@/shared/scope";
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LABS_CACHE_TTL_MS = 60_000;
+
+interface LabSummaryRow {
+  id: string;
+  name: string;
+  slug: string;
+  timezone: string;
+}
+
+let cachedAllLabs: { expiresAt: number; rows: LabSummaryRow[] } | null = null;
+
+export function invalidateLabsCache(): void {
+  cachedAllLabs = null;
+}
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 export const loginInputSchema = z.object({
@@ -492,10 +506,14 @@ export async function logoutSession(
 export async function listAccessibleLabs(
   pool: Pool,
   scope: LabScope,
-): Promise<Array<{ id: string; name: string; slug: string; timezone: string }>> {
+): Promise<LabSummaryRow[]> {
   const db = getSystemReadDb(pool);
   if (scope.role === "cosmiq_operator") {
-    return db
+    const now = Date.now();
+    if (cachedAllLabs && cachedAllLabs.expiresAt > now) {
+      return cachedAllLabs.rows;
+    }
+    const rows = await db
       .select({
         id: labs.id,
         name: labs.name,
@@ -504,6 +522,8 @@ export async function listAccessibleLabs(
       })
       .from(labs)
       .orderBy(asc(labs.createdAt));
+    cachedAllLabs = { expiresAt: now + LABS_CACHE_TTL_MS, rows };
+    return rows;
   }
   return db
     .select({
@@ -586,6 +606,8 @@ export async function provisionLab(
 
     return inserted[0]!;
   });
+
+  invalidateLabsCache();
 
   await withLabTransaction(pool, { labId: created.id }, async (tx) => {
     await tx.insert(auditLogs).values({

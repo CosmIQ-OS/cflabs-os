@@ -1,20 +1,37 @@
+import { Suspense } from "react";
 import { listAuditLogs } from "@/modules/observability";
 import { getAppPool } from "@/shared/http";
-import { hasPermission } from "@/shared/scope";
+import { hasPermission, type LabScope } from "@/shared/scope";
 import { requireSessionContext } from "@/shared/session";
 import { TabNav } from "@/components/tab-nav";
-import {
-  formatAuditAction,
-  formatAuditEntity,
-  ROLE_LABELS,
-} from "@/shared/ui-copy";
+import { AuditClient } from "./audit-client";
+
+const AUDIT_PAGE_SIZE = 30;
+
+async function AuditListSection({ scope }: { scope: LabScope }) {
+  const rows = await listAuditLogs(getAppPool(), scope, AUDIT_PAGE_SIZE + 1, 0);
+  const hasMore = rows.length > AUDIT_PAGE_SIZE;
+  const entries = rows.slice(0, AUDIT_PAGE_SIZE).map((entry) => ({
+    id: entry.id,
+    actorRole: entry.actorRole,
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId,
+    createdAt: entry.createdAt.toISOString(),
+  }));
+
+  return (
+    <AuditClient
+      initialEntries={entries}
+      pageSize={AUDIT_PAGE_SIZE}
+      initialHasMore={hasMore}
+    />
+  );
+}
 
 export default async function AuditPage() {
   const context = await requireSessionContext();
   const canRead = hasPermission(context.scope.role, "audit:read");
-  const entries = canRead
-    ? await listAuditLogs(getAppPool(), context.scope, 100)
-    : [];
 
   return (
     <div className="space-y-6">
@@ -38,34 +55,18 @@ export default async function AuditPage() {
         <p className="text-sm text-slate-600">
           Only lab admins and CosmIQ operators can view activity.
         </p>
-      ) : entries.length === 0 ? (
-        <p className="text-sm text-slate-500 border-t border-slate-200 pt-6">
-          No activity recorded yet.
-        </p>
       ) : (
-        <div className="divide-y divide-slate-200 border-t border-slate-200 text-xs">
-          {entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="py-3 flex flex-wrap items-center justify-between gap-2"
-            >
-              <div className="space-y-0.5">
-                <span className="font-semibold text-slate-900">
-                  {formatAuditAction(entry.action)}
-                </span>{" "}
-                <span className="text-slate-500">
-                  · {formatAuditEntity(entry.entityType)} ({entry.entityId.slice(0, 12)})
-                </span>
-              </div>
-              <div className="text-slate-500">
-                <span className="font-medium text-slate-700 mr-3">
-                  {ROLE_LABELS[entry.actorRole] ?? entry.actorRole}
-                </span>
-                {entry.createdAt.toISOString().replace("T", " ").slice(0, 19)} UTC
-              </div>
+        <Suspense
+          fallback={
+            <div className="space-y-3 border-t border-slate-200 pt-6 animate-pulse">
+              <div className="h-8 rounded bg-slate-100" />
+              <div className="h-8 rounded bg-slate-100" />
+              <div className="h-8 rounded bg-slate-100" />
             </div>
-          ))}
-        </div>
+          }
+        >
+          <AuditListSection scope={context.scope} />
+        </Suspense>
       )}
     </div>
   );

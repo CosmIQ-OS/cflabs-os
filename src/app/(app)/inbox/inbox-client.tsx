@@ -21,6 +21,8 @@ interface ConversationItem {
   id: string;
   contactName: string;
   companyName: string;
+  customerStatus: "confirmed" | "unconfirmed";
+  awaitingStaffReview: boolean;
   channel: "whatsapp" | "email" | "web_simulator";
   owner: "ai" | "human" | "escalated";
   escalationReason: string | null;
@@ -57,6 +59,13 @@ export function InboxClient({
     initialConversations[0]?.id ?? null,
   );
   const [messages, setMessages] = useState<MessageItem[]>(initialMessages);
+  const messageCacheRef = useRef<Map<string, MessageItem[]>>(
+    new Map(
+      initialConversations[0]?.id
+        ? [[initialConversations[0].id, initialMessages]]
+        : [],
+    ),
+  );
   const skippedInitialFetchRef = useRef(Boolean(initialConversations[0]?.id));
   const [replyText, setReplyText] = useState("");
   const [templateName, setTemplateName] = useState("lab_followup_v1");
@@ -78,11 +87,19 @@ export function InboxClient({
       skippedInitialFetchRef.current = false;
       return;
     }
+    const cached = messageCacheRef.current.get(selectedId);
+    if (cached) {
+      setMessages(cached);
+    }
     let cancelled = false;
     fetch(`/api/inbox/conversations/${selectedId}`)
       .then((r) => r.json())
       .then((data) => {
-        if (!cancelled) setMessages(data.messages ?? []);
+        if (!cancelled) {
+          const next = (data.messages ?? []) as MessageItem[];
+          messageCacheRef.current.set(selectedId, next);
+          setMessages(next);
+        }
       })
       .catch(() => {});
     return () => {
@@ -153,7 +170,11 @@ export function InboxClient({
         setError(data?.error?.message ?? "Could not send reply");
         return;
       }
-      setMessages((prev) => [...prev, data.message]);
+      setMessages((prev) => {
+        const next = [...prev, data.message];
+        messageCacheRef.current.set(selectedId, next);
+        return next;
+      });
       setConversations((prev) =>
         prev.map((c) =>
           c.id === selectedId ? { ...c, ...data.conversation } : c,
@@ -177,9 +198,13 @@ export function InboxClient({
         setError(data?.error?.message ?? "Retry failed");
         return;
       }
-      setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? data.message : m)),
-      );
+      setMessages((prev) => {
+        const next = prev.map((m) => (m.id === messageId ? data.message : m));
+        if (selectedId) {
+          messageCacheRef.current.set(selectedId, next);
+        }
+        return next;
+      });
     } finally {
       setBusy(false);
     }
@@ -233,7 +258,7 @@ export function InboxClient({
                 <div className="text-xs text-slate-600 truncate mt-0.5">
                   {conv.companyName}
                 </div>
-                <div className="flex items-center gap-2 mt-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
                   <span
                     className={`font-semibold ${
                       conv.owner === "ai"
@@ -244,6 +269,21 @@ export function InboxClient({
                     }`}
                   >
                     {CONVERSATION_OWNER_LABELS[conv.owner] ?? conv.owner}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                      conv.customerStatus === "confirmed"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : conv.awaitingStaffReview
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-orange-100 text-orange-800"
+                    }`}
+                  >
+                    {conv.customerStatus === "confirmed"
+                      ? "Confirmed"
+                      : conv.awaitingStaffReview
+                        ? "Awaiting Review"
+                        : "Unconfirmed"}
                   </span>
                   {conv.priceFlagged && (
                     <span className="inline-flex items-center gap-1 text-orange-700 font-medium">
@@ -262,10 +302,27 @@ export function InboxClient({
               <>
                 <div className="border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
                   <div>
-                    <div className="text-sm font-semibold text-slate-900">
-                      {selected.contactName} ·{" "}
-                      <span className="font-normal text-slate-600">
-                        {selected.companyName}
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                      <span>
+                        {selected.contactName} ·{" "}
+                        <span className="font-normal text-slate-600">
+                          {selected.companyName}
+                        </span>
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                          selected.customerStatus === "confirmed"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : selected.awaitingStaffReview
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-orange-100 text-orange-800"
+                        }`}
+                      >
+                        {selected.customerStatus === "confirmed"
+                          ? "Confirmed"
+                          : selected.awaitingStaffReview
+                            ? "Awaiting Review"
+                            : "Unconfirmed"}
                       </span>
                     </div>
                     {selected.escalationReason && (
